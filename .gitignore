@@ -1,0 +1,17 @@
+# Private: notes, creator content, extracted recipes, keys
+/context/
+/private/
+.env
+.env.*
+!.env.example
+
+*.mp4
+*.vtt
+*.info.json
+
+.venv/
+__pycache__/
+node_modules/
+.wrangler/
+dist/
+*.egg-info/

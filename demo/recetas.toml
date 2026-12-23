@@ -1,0 +1,209 @@
+# Recetas inventadas para la demo pública. Ninguna viene de un video real.
+# Ingrediente: "nombre | cantidad unidad | preparación". "*" al inicio marca los que definen el plato y "?" los opcionales.
+
+[[receta]]
+plato = "arroz del faro"
+titulo = "Arroz del faro con pollo y limón"
+tipo = "plato"
+resumen = "Arroz dorado con pollo jugoso y un golpe de limón al final."
+porciones = 4
+minutos = 40
+autor = "cocina_del_faro"
+ingredientes = ["*muslo de pollo | 4 unidad | en trozos", "*arroz | 2 taza", "cebolla | 1 unidad | en cubos", "ajo | 3 diente | picado", "zanahoria | 1 unidad | en cubos", "caldo de pollo | 4 taza", "limón | 1 unidad", "aceite | 2 cucharada", "sal", "?perejil"]
+pasos = ["Dora el pollo en el aceite por todos sus lados y resérvalo.", "En la misma olla ablanda la cebolla, el ajo y la zanahoria.", "Agrega el arroz, revuelve un minuto y vierte el caldo caliente.", "Devuelve el pollo, tapa y cocina a fuego bajo hasta que el arroz esté tierno.", "Exprime el limón encima antes de servir."]
+
+[[receta]]
+plato = "arroz del faro"
+titulo = "Arroz del faro con champiñones"
+tipo = "plato"
+resumen = "La versión de otoño, con champiñones y mantequilla."
+porciones = 4
+autor = "la_olla_inventada"
+ingredientes = ["*muslo de pollo | 4 unidad", "*arroz | 2 taza", "champiñón | 250 g | en láminas", "cebolla | 1 unidad", "ajo | 2 diente", "mantequilla | 2 cucharada", "caldo de pollo | 4 taza", "tomillo", "sal"]
+pasos = ["Dora los champiñones en la mantequilla sin moverlos mucho.", "Suma la cebolla, el ajo y el tomillo.", "Agrega el arroz, el pollo y el caldo.", "Cocina tapado hasta que se absorba el líquido."]
+
+[[receta]]
+plato = "arroz del faro"
+titulo = "Arroz del faro picante"
+tipo = "plato"
+resumen = "Con ají amarillo y sin zanahoria, para días fríos."
+autor = "ají_y_viento"
+ingredientes = ["*pechuga de pollo | 2 unidad", "*arroz | 2 taza", "ají amarillo | 2 cucharada", "cebolla morada | 1 unidad", "ajo", "caldo de pollo", "comino | 1 cucharadita", "aceite", "sal"]
+pasos = ["Sofríe la cebolla con el ají amarillo y el comino.", "Agrega el pollo en cubos y séllalo.", "Suma el arroz y el caldo, y cocina tapado."]
+
+[[receta]]
+plato = "sopa de la neblina"
+titulo = "Sopa de la neblina"
+tipo = "sopa"
+resumen = "Caldo claro con fideos gruesos, huevo y cebollín."
+porciones = 2
+minutos = 25
+autor = "caldo_lento"
+ingredientes = ["*fideo udon | 2 paquete", "*dashi | 1 l", "huevo | 2 unidad", "cebollín | 2 unidad | en rodajas", "salsa de soya | 3 cucharada", "mirin | 1 cucharada", "?alga nori"]
+pasos = ["Calienta el dashi con la salsa de soya y el mirin.", "Cocina los fideos aparte y repártelos en dos platos hondos.", "Cuaja los huevos en el caldo con el fuego apagado.", "Sirve y termina con cebollín."]
+
+[[receta]]
+plato = "sopa de la neblina"
+titulo = "Sopa de la neblina con cerdo"
+tipo = "sopa"
+resumen = "Lleva láminas de cerdo y jengibre."
+porciones = 2
+autor = "fideos_de_papel"
+ingredientes = ["*fideo udon | 2 paquete", "*dashi | 1 l", "panceta de cerdo | 200 g | en láminas", "jengibre | 1 cm | rallado", "cebollín", "salsa de soya | 3 cucharada"]
+pasos = ["Sella el cerdo en la olla seca.", "Agrega el dashi, el jengibre y la salsa de soya.", "Suma los fideos cocidos y sirve con cebollín."]
+
+[[receta]]
+plato = "brochetas de la feria"
+titulo = "Brochetas de la feria"
+tipo = "plato"
+resumen = "Pollo y cebollín a la parrilla con un glaseado oscuro."
+porciones = 3
+minutos = 30
+autor = "brasa_de_mentira"
+ingredientes = ["*muslo de pollo | 500 g | en cubos", "*cebollín | 4 unidad | en trozos", "salsa de soya | 4 cucharada", "mirin | 4 cucharada", "azúcar | 1 cucharada", "?sésamo"]
+pasos = ["Hierve la salsa de soya, el mirin y el azúcar hasta que espese.", "Alterna pollo y cebollín en los palitos.", "Asa a fuego medio y pinta con el glaseado en cada vuelta."]
+
+[[receta]]
+plato = "guiso de la cabaña"
+titulo = "Guiso de la cabaña"
+tipo = "plato"
+resumen = "Vacuno tierno en vino tinto con verduras de raíz."
+porciones = 6
+minutos = 180
+autor = "cocina_del_faro"
+ingredientes = ["*carne de vacuno | 1.2 kg | en cubos grandes", "vino tinto | 2 taza", "zanahoria | 3 unidad", "papa | 4 unidad", "cebolla | 2 unidad", "ajo | 4 diente", "pasta de tomate | 2 cucharada", "caldo de carne | 2 taza", "harina | 2 cucharada", "laurel | 2 hoja", "sal", "pimienta"]
+pasos = ["Pasa la carne por harina y dórala por tandas.", "Ablanda la cebolla y el ajo, y tuesta la pasta de tomate.", "Vierte el vino y deja que se reduzca a la mitad.", "Agrega el caldo, el laurel y la carne, y cocina tapado dos horas.", "Suma la papa y la zanahoria, y cocina hasta que estén blandas."]
+
+[[receta]]
+plato = "empanaditas de vapor"
+titulo = "Empanaditas de vapor"
+tipo = "plato"
+resumen = "Masa fina rellena de cerdo y repollo, dorada por abajo."
+porciones = 4
+autor = "pliegue_doce"
+ingredientes = ["*carne molida de cerdo | 300 g", "*masa de gyoza | 30 unidad", "repollo | 0.25 unidad | picado fino", "jengibre | 1 cucharadita | rallado", "ajo | 2 diente", "salsa de soya | 1 cucharada", "aceite de sésamo | 1 cucharadita", "agua | 0.5 taza"]
+pasos = ["Mezcla el cerdo con el repollo, el jengibre, el ajo, la salsa de soya y el aceite de sésamo.", "Pon una cucharadita en cada masa, moja el borde y pliega.", "Dora la base, agrega el agua, tapa y cocina al vapor hasta que se evapore."]
+
+[[receta]]
+plato = "empanaditas de vapor"
+titulo = "Empanaditas de champiñón"
+tipo = "plato"
+resumen = "Relleno sin carne, con champiñón shiitake y tofu."
+autor = "huerto_imaginario"
+ingredientes = ["*masa de gyoza | 30 unidad", "*champiñón shiitake | 200 g", "tofu | 150 g", "repollo", "jengibre", "salsa de soya | 1 cucharada", "aceite de sésamo"]
+pasos = ["Saltea el champiñón hasta que pierda el agua.", "Mézclalo con el tofu desmenuzado, el repollo y los condimentos.", "Rellena, pliega y cocina con un poco de agua y tapa."]
+
+[[receta]]
+plato = "ensalada del mirador"
+titulo = "Ensalada del mirador"
+tipo = "acompañamiento"
+resumen = "Palta, tomate y choclo con limón y cilantro."
+porciones = 2
+minutos = 10
+autor = "huerto_imaginario"
+ingredientes = ["*palta | 2 unidad | en cubos", "*tomate | 3 unidad", "choclo | 1 taza", "cebolla morada | 0.5 unidad | en pluma", "limón | 1 unidad", "cilantro | 1 puñado", "aceite de oliva", "sal"]
+pasos = ["Corta todo del mismo tamaño.", "Aliña con limón, aceite de oliva y sal justo antes de servir.", "Termina con cilantro."]
+
+[[receta]]
+plato = "hamburguesa del kiosco azul"
+titulo = "Hamburguesa del kiosco azul"
+tipo = "plato"
+resumen = "Doble carne aplastada, queso y salsa rosada con pepinillo."
+porciones = 2
+autor = "plancha_caliente"
+ingredientes = ["*carne molida de vacuno | 400 g", "*pan de hamburguesa | 2 unidad", "queso cheddar | 4 rebanada", "mayonesa | 3 cucharada", "ketchup | 1 cucharada", "pepinillo | 1 unidad | picado", "?lechuga", "sal"]
+pasos = ["Forma cuatro bolitas de carne sin apretarlas.", "Aplástalas en una plancha muy caliente y sala.", "Da vuelta, pon el queso y apila de a dos.", "Mezcla la mayonesa, el ketchup y el pepinillo para la salsa y arma."]
+
+[[receta]]
+plato = "pasta del domingo"
+titulo = "Pasta del domingo"
+tipo = "plato"
+resumen = "Tomate, longaniza y albahaca en una sola olla."
+porciones = 4
+minutos = 35
+autor = "la_olla_inventada"
+ingredientes = ["*pasta | 400 g", "*longaniza | 2 unidad | sin piel", "salsa de tomate | 1 lata", "cebolla | 1 unidad", "ajo | 2 diente", "queso parmesano", "albahaca | 6 hoja", "aceite de oliva", "sal"]
+pasos = ["Desmenuza la longaniza y dórala.", "Agrega la cebolla y el ajo.", "Suma la salsa de tomate y deja hervir suave.", "Mezcla con la pasta y un poco de su agua, y termina con queso y albahaca."]
+
+[[receta]]
+plato = "pasta del domingo"
+titulo = "Pasta del domingo con crema"
+tipo = "plato"
+resumen = "Cambia el tomate por crema y espinaca."
+autor = "caldo_lento"
+ingredientes = ["*pasta | 400 g", "*longaniza | 2 unidad", "crema | 1 taza", "espinaca | 2 puñado", "ajo", "queso parmesano", "pimienta"]
+pasos = ["Dora la longaniza con el ajo.", "Agrega la crema y la espinaca.", "Mezcla con la pasta y termina con queso y pimienta."]
+
+[[receta]]
+plato = "pescado de la caleta"
+titulo = "Pescado de la caleta al horno"
+tipo = "plato"
+resumen = "Filete al horno sobre limón, con mantequilla y alcaparras."
+porciones = 2
+minutos = 20
+autor = "red_vacía"
+ingredientes = ["*pescado blanco | 2 unidad", "limón | 1 unidad | en rodajas", "mantequilla | 2 cucharada", "alcaparra | 1 cucharada", "perejil", "sal", "pimienta"]
+pasos = ["Pon el pescado sobre las rodajas de limón.", "Cubre con mantequilla, sal y pimienta.", "Hornea a 200 grados por 12 minutos y termina con alcaparras y perejil."]
+
+[[receta]]
+plato = "curry de la estación"
+titulo = "Curry de la estación"
+tipo = "plato"
+resumen = "Curry suave con zapallo, garbanzos y leche de coco."
+porciones = 4
+autor = "ají_y_viento"
+ingredientes = ["*zapallo | 500 g | en cubos", "*garbanzo | 1 lata", "leche de coco | 1 lata", "curry en polvo | 2 cucharada", "cebolla | 1 unidad", "jengibre | 2 cm", "ajo | 3 diente", "arroz | 1 taza", "aceite", "sal"]
+pasos = ["Sofríe la cebolla, el jengibre y el ajo.", "Tuesta el curry un minuto.", "Agrega el zapallo, los garbanzos y la leche de coco.", "Cocina hasta que el zapallo se deshaga en los bordes y sirve con arroz."]
+
+[[receta]]
+plato = "tacos de patio"
+titulo = "Tacos de patio"
+tipo = "plato"
+resumen = "Entraña a la parrilla con palta y cebolla morada."
+porciones = 3
+autor = "brasa_de_mentira"
+ingredientes = ["*entraña | 600 g", "*tortilla de maíz | 9 unidad", "palta | 1 unidad", "cebolla morada | 1 unidad", "limón | 2 unidad", "cilantro", "comino | 1 cucharadita", "sal"]
+pasos = ["Aliña la entraña con comino, sal y el jugo de un limón.", "Ásala a fuego fuerte y déjala reposar antes de picarla.", "Arma con palta, cebolla y cilantro."]
+
+[[receta]]
+plato = "salsa de la abuela que no existe"
+titulo = "Salsa de la abuela que no existe"
+tipo = "salsa"
+resumen = "Mayonesa, mostaza y miel con un toque ahumado."
+minutos = 5
+autor = "plancha_caliente"
+ingredientes = ["*mayonesa | 0.5 taza", "mostaza | 2 cucharada", "miel | 1 cucharada", "paprika ahumada | 1 cucharadita", "limón"]
+pasos = ["Mezcla todo y deja reposar en el refrigerador."]
+
+[[receta]]
+plato = "flan de la siesta"
+titulo = "Flan de la siesta"
+tipo = "postre"
+resumen = "Leche condensada, huevos y caramelo oscuro."
+porciones = 8
+minutos = 70
+autor = "azúcar_quemada"
+ingredientes = ["*leche condensada | 1 lata", "*huevo | 4 unidad", "leche | 1.5 taza", "azúcar | 1 taza", "vainilla | 1 cucharadita"]
+pasos = ["Haz un caramelo con el azúcar y viértelo en el molde.", "Bate los demás ingredientes sin hacer espuma.", "Hornea a baño María a 170 grados por una hora.", "Enfría antes de desmoldar."]
+
+[[receta]]
+plato = "limonada de la terraza"
+titulo = "Limonada de la terraza"
+tipo = "bebida"
+resumen = "Limón, menta y mucho hielo."
+porciones = 4
+minutos = 5
+autor = "azúcar_quemada"
+ingredientes = ["*limón | 5 unidad", "menta | 1 puñado", "azúcar | 4 cucharada", "agua | 1 l", "hielo"]
+pasos = ["Machaca la menta con el azúcar.", "Agrega el jugo de limón y el agua fría.", "Sirve con hielo."]
+
+[[receta]]
+plato = "huevos del guardabosques"
+titulo = "Huevos del guardabosques"
+tipo = "plato"
+resumen = "Huevos cocidos en tomate con pimentón y pan tostado."
+porciones = 2
+minutos = 20
+autor = "cocina_del_faro"
+ingredientes = ["*huevo | 4 unidad", "*salsa de tomate | 1 lata", "pimentón rojo | 1 unidad", "cebolla | 1 unidad", "ajo | 2 diente", "comino | 0.5 cucharadita", "pan | 4 rebanada", "?queso feta", "aceite de oliva", "sal"]
+pasos = ["Ablanda la cebolla y el pimentón.", "Agrega ajo, comino y tomate, y deja espesar.", "Haz cuatro huecos, pon los huevos y tapa hasta que cuajen.", "Sirve con pan tostado."]

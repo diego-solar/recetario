@@ -1,0 +1,134 @@
+# Grupos de ingredientes que se reemplazan entre sí. El crédito va de 0 a 1.
+
+[[grupo]]
+credito = 0.9
+ingredientes = ["pollo", "muslo de pollo", "pechuga de pollo"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["pollo", "alita de pollo", "pavo"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["carne de vacuno", "filete de vacuno", "lomo vetado", "lomo liso", "entraña", "carne laminada de vacuno"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["carne de cerdo", "lomo de cerdo", "panceta de cerdo"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["carne molida de vacuno", "carne molida de cerdo", "carne molida de pollo", "carne molida de cordero"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["tocino", "guanciale", "panceta de cerdo"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["longaniza", "salchicha"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["salmón", "atún", "pescado blanco", "róbalo", "jurel"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["cebolla", "cebolla morada", "chalota"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["cebollín", "ciboulette", "puerro", "nira"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["ajo", "ajo en polvo"]
+[[grupo]]
+credito = 0.5
+ingredientes = ["jengibre", "jengibre en polvo"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["champiñón", "champiñón portobello", "champiñón ostra", "champiñón shiitake", "callampa seca", "enoki"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["pimentón rojo", "pimentón verde", "pimentón amarillo"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["repollo", "repollo chino", "repollo morado", "bok choy"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["ají rojo", "ají verde", "ají amarillo", "hojuelas de ají", "ají seco"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["ají en polvo", "pimienta de cayena", "merkén", "hojuelas de ají", "shichimi togarashi"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["paprika", "paprika ahumada"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["tomate", "tomate cherry"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["salsa de tomate", "tomate", "pasta de tomate"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["limón", "yuzu"]
+[[grupo]]
+credito = 0.9
+ingredientes = ["maicena", "almidón de papa"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["arroz", "arroz bomba", "arroz arborio"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["pasta", "espagueti", "pappardelle", "orzo"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["fideo ramen", "fideo yakisoba", "fideo udon", "fideo soba", "fideo somen", "espagueti"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["pan", "pan de hamburguesa", "pan de completo"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["tortilla de maíz", "tortilla de trigo"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["queso", "queso cheddar", "queso mozzarella", "queso gruyere", "queso oaxaca"]
+[[grupo]]
+credito = 0.9
+ingredientes = ["queso parmesano", "queso pecorino"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["queso ricotta", "queso mascarpone", "queso crema"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["crema", "leche evaporada"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["crema ácida", "yogur", "suero de leche"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["mantequilla", "margarina"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["huevo", "yema de huevo", "clara de huevo"]
+[[grupo]]
+credito = 0.9
+ingredientes = ["salsa de soya", "salsa de soya oscura"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["mirin", "sake", "vino shaoxing", "vino blanco"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["vinagre", "vinagre de arroz", "vinagre de manzana", "vinagre negro"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["caldo", "caldo de pollo", "caldo de carne", "dashi"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["mostaza", "mostaza dijon", "karashi"]
+[[grupo]]
+credito = 0.7
+ingredientes = ["sriracha", "salsa buffalo", "gochujang", "doubanjiang"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["azúcar", "azúcar rubia", "azúcar piedra"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["miel", "jarabe de arce", "maltosa"]
+[[grupo]]
+credito = 0.6
+ingredientes = ["mantequilla", "manteca", "grasa de wagyu"]
+[[grupo]]
+credito = 0.8
+ingredientes = ["café", "espresso"]

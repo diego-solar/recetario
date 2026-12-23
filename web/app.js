@@ -1,0 +1,312 @@
+import { icon } from "./icons.js";
+import { difference, suggest } from "./matching.js";
+
+const TYPE_ICONS = {
+  "verduras": ["root", "#ea7f24", "#5a9e3a"],
+  "frutas": ["avocado", "#3f6b2e", "#cfe08a"],
+  "carnes": ["steak", "#b5392f", "#e8a79a"],
+  "pescados y mariscos": ["fish", "#6a8fae", "#d3dfe6"],
+  "lácteos y huevos": ["cheese", "#f0b93a", "#f8d877"],
+  "granos, pastas y panes": ["bread", "#c9823a", "#f3dfb0"],
+  "legumbres y tofu": ["beans", "#a5452f", "#7a2a1c"],
+  "hierbas y especias": ["leaf", "#4f9a3c", "#2f6b28"],
+  "salsas y condimentos": ["bottle", "#3a211a", "#c0392b"],
+  "dulces y frutos secos": ["jar", "#eba52a", "#b5702a"],
+  "bebidas y licores": ["glass", "#e8a56a", "#fbeed0"],
+};
+const PLURALS = { unidad: "unidades", pizca: "pizcas", "puñado": "puñados" };
+const NO_PLURAL = new Set(["g", "kg", "ml", "l", "oz", "lb", "cm"]);
+const FRACTIONS = [[0.25, "¼"], [0.33, "⅓"], [0.5, "½"], [0.67, "⅔"], [0.75, "¾"]];
+
+const $ = (selector) => document.querySelector(selector);
+const view = $("#view"), tray = $("#tray"), pot = $("#pot"), status = $("#status");
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fold = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+const data = await (await fetch("data.json")).json();
+const staples = new Set(data.staples);
+const icons = new Map(data.types.flatMap((t) => t.ingredients.map((i) => [i.name, i.icon])));
+const dishesById = new Map(data.dishes.map((d, n) => [d.id, { ...d, number: n + 1 }]));
+const uses = new Map();
+for (const dish of data.dishes) {
+  for (const name of new Set(dish.versions.flatMap((v) => v.ingredients.map((i) => i.name)))) {
+    uses.set(name, (uses.get(name) ?? 0) + 1);
+  }
+}
+const types = data.types
+  .map((t) => ({ name: t.name, ingredients: t.ingredients.filter((i) => !staples.has(i.name)) }))
+  .filter((t) => t.ingredients.length);
+
+const held = new Set(load().filter((name) => icons.has(name)));
+const ui = { type: types[0].name, query: "", last: null, dishQuery: "", kind: null };
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem("held")) ?? [];
+  } catch {
+    return [];
+  }
+}
+function save() {
+  try {
+    localStorage.setItem("held", JSON.stringify([...held]));
+  } catch {
+    // Private browsing: the selection lasts until the page closes.
+  }
+}
+
+// Pantry
+
+function pantry() {
+  view.innerHTML = `${banner()}
+    <div class="tabs" role="tablist" aria-label="Tipos de alimento"></div>
+    <div class="bar"><h1></h1><input class="search" type="search" placeholder="Buscar" aria-label="Buscar ingrediente" value="${esc(ui.query)}"></div>
+    <ul class="grid"></ul><p class="note">La sal, el agua y el aceite se dan por hechos.</p>`;
+  view.querySelector(".search").addEventListener("input", (event) => {
+    ui.query = event.target.value;
+    drawGrid();
+  });
+  drawGrid();
+}
+
+function drawGrid() {
+  const query = fold(ui.query.trim());
+  view.querySelector(".tabs").innerHTML = types
+    .map((t) => {
+      const chosen = t.ingredients.filter((i) => held.has(i.name)).length;
+      return `<button role="tab" data-type="${esc(t.name)}" aria-selected="${!query && t.name === ui.type}" aria-label="${esc(t.name)}">
+        ${icon(TYPE_ICONS[t.name], 34)}${chosen ? `<span class="count">${chosen}</span>` : ""}</button>`;
+    })
+    .join("");
+  const shown = query
+    ? types.flatMap((t) => t.ingredients).filter((i) => fold(i.name).includes(query))
+    : types.find((t) => t.name === ui.type).ingredients;
+  view.querySelector("h1").textContent = query ? "Resultados" : ui.type;
+  view.querySelector(".grid").innerHTML =
+    shown
+      .map((i) => `<li><button class="slot" data-ingredient="${esc(i.name)}" aria-pressed="${held.has(i.name)}">${icon(i.icon, 52)}<span>${esc(i.name)}</span></button></li>`)
+      .join("") || "<li>Nada con ese nombre.</li>";
+}
+
+function drawTray() {
+  const onPantry = route().page === "pantry";
+  tray.hidden = !onPantry || (!held.size && !ui.last);
+  if (tray.hidden) return;
+  const preview = ui.last
+    ? `${icon(icons.get(ui.last), 40)}<div><b>${esc(ui.last)}</b><small>${count(uses.get(ui.last), "plato lo usa", "platos lo usan")}</small></div>`
+    : `<div><b>${count(held.size, "ingrediente elegido", "ingredientes elegidos")}</b></div>`;
+  tray.innerHTML = `<div class="inner"><div class="preview">${preview}${held.size ? '<button class="clear">Vaciar</button>' : ""}</div>
+    ${held.size ? `<div class="held"><ul aria-label="Ingredientes elegidos">${[...held].reverse().map((name) => `<li><button data-ingredient="${esc(name)}" aria-label="Quitar ${esc(name)}">${icon(icons.get(name), 36)}</button></li>`).join("")}</ul>
+    <button class="cook">Cocinar</button></div>` : ""}</div>`;
+}
+
+function toggle(name) {
+  held.has(name) ? held.delete(name) : held.add(name);
+  ui.last = name;
+  save();
+  const slot = view.querySelector(`.slot[data-ingredient="${CSS.escape(name)}"]`);
+  slot?.setAttribute("aria-pressed", held.has(name));
+  const tab = types.find((t) => t.ingredients.some((i) => i.name === name));
+  const button = view.querySelector(`[data-type="${CSS.escape(tab.name)}"]`);
+  const chosen = tab.ingredients.filter((i) => held.has(i.name)).length;
+  button?.querySelector(".count")?.remove();
+  if (chosen) button?.insertAdjacentHTML("beforeend", `<span class="count">${chosen}</span>`);
+  status.textContent = `${name} ${held.has(name) ? "elegido" : "quitado"}. ${count(held.size, "ingrediente", "ingredientes")}.`;
+  drawTray();
+}
+
+// Suggestions
+
+async function cook() {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const drops = [...held].slice(-7);
+    pot.innerHTML = `<div class="scene">${icon(["d-pot", "#c98b42", "#3a3f45"], 192)}${drops
+      .map((name, n) => `<span class="drop" style="--n:${n};--x:${(n - (drops.length - 1) / 2) * 2.6}rem">${icon(icons.get(name), 48)}</span>`)
+      .join("")}<p>Cocinando…</p></div>`;
+    pot.hidden = false;
+    await new Promise((done) => {
+      const timer = setTimeout(done, 1500);
+      pot.onclick = () => (clearTimeout(timer), done());
+    });
+    pot.hidden = true;
+  }
+  location.hash = "#/cocinar";
+}
+
+function suggestions() {
+  const found = suggest(data, held).slice(0, 40);
+  const ready = found.filter((s) => !s.missing.length);
+  const close = found.filter((s) => s.missing.length);
+  const section = (title, list) => (list.length ? `<h2 class="group">${title}</h2><ul class="dishes">${list.map(suggestionRow).join("")}</ul>` : "");
+  view.innerHTML = `${banner()}<a class="back" href="#/">‹&nbsp; Cambiar ingredientes</a>
+    <div class="bar"><h1>Con lo que tienes</h1></div>
+    ${section("Para cocinar ahora", ready)}${section("Te falta algo", close)}
+    ${found.length ? "" : `<div class="empty">${icon(["d-pot", "#c98b42", "#3a3f45"], 120)}<p>Ningún plato tiene como base lo que elegiste. Prueba con una carne, una verdura o un grano.</p></div>`}`;
+}
+
+function suggestionRow({ dish, index, missing, swaps, have }) {
+  const total = missing.length + swaps.length + have.length;
+  const shown = missing.slice(0, 5).map(esc).join(", ") + (missing.length > 5 ? ` y ${missing.length - 5} más` : "");
+  return `<li><a href="#/recetas/${dish.id}${index ? `/${index}` : ""}">${icon(dish.icon, 72)}<div>
+    <h2>${esc(dish.name)}</h2>
+    <p class="meta">Tienes ${have.length + swaps.length} de ${total}</p>
+    ${missing.length ? `<p class="missing"><span class="lack">Falta:</span> ${shown}</p>` : ""}
+    ${swaps.map((s) => `<p class="swapped"><span class="swap">Cambio:</span> ${esc(s.have)} por ${esc(s.wanted)}</p>`).join("")}
+  </div></a></li>`;
+}
+
+// Cookbook
+
+function cookbook() {
+  const kinds = [...new Set(data.dishes.map((d) => d.kind))];
+  view.innerHTML = `${banner()}<div class="bar"><h1>Recetario</h1><input class="search" type="search" placeholder="Buscar" aria-label="Buscar plato" value="${esc(ui.dishQuery)}"></div>
+    <div class="filters" role="group" aria-label="Tipo de plato">${["todo", ...kinds].map((k) => `<button data-kind="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+    <p class="note" id="total"></p><ul class="dishes"></ul>
+    <footer>Cada receta enlaza el video de donde sale.</footer>`;
+  view.querySelector(".search").addEventListener("input", (event) => {
+    ui.dishQuery = event.target.value;
+    drawDishes();
+  });
+  drawDishes();
+}
+
+function drawDishes() {
+  const query = fold(ui.dishQuery.trim());
+  const shown = [...dishesById.values()].filter(
+    (d) => (!ui.kind || d.kind === ui.kind) && (!query || fold([d.name, ...d.versions.map((v) => v.title)].join(" ")).includes(query)),
+  );
+  for (const button of view.querySelectorAll("[data-kind]")) {
+    button.setAttribute("aria-pressed", button.dataset.kind === (ui.kind ?? "todo"));
+  }
+  $("#total").textContent = count(shown.length, "plato", "platos");
+  view.querySelector(".dishes").innerHTML = shown
+    .map((d) => {
+      const names = [...new Set(d.versions[0].ingredients.filter((i) => !staples.has(i.name)).sort((a, b) => b.main - a.main).map((i) => i.name))];
+      return `<li><a href="#/recetas/${d.id}">${icon(d.icon, 72)}<div><h2>${esc(d.name)}</h2>
+        ${d.versions.length > 1 ? `<p class="meta">${count(d.versions.length - 1, "variación", "variaciones")}</p>` : ""}
+        <div class="materials">${names.slice(0, 7).map((n) => icon(icons.get(n), 27)).join("")}</div></div></a></li>`;
+    })
+    .join("");
+}
+
+// Recipe
+
+function amount({ quantity, max, unit }) {
+  if (quantity === null) return unit ?? "";
+  const number = max ? `${decimal(quantity)} a ${decimal(max)}` : decimal(quantity);
+  if (!unit) return number;
+  const plural = (max ?? quantity) > 1 && !NO_PLURAL.has(unit);
+  return `${number} ${plural ? (PLURALS[unit] ?? `${unit}s`) : unit}`;
+}
+
+function decimal(value) {
+  const whole = Math.floor(value), rest = value - whole;
+  const fraction = FRACTIONS.find(([f]) => Math.abs(rest - f) < 0.01);
+  if (fraction) return `${whole || ""}${fraction[1]}`;
+  return value.toLocaleString("es-CL", { maximumFractionDigits: 2 });
+}
+
+const listed = (names) => names.map(esc).join(", ");
+
+function recipe({ id, version }) {
+  const dish = dishesById.get(id);
+  const current = dish?.versions[version];
+  if (!current) {
+    view.innerHTML = `<div class="empty"><h1>Esa receta no está</h1><a href="#/recetas">Volver al recetario</a></div>`;
+    return;
+  }
+  const base = dish.versions[0];
+  const { adds, drops } = difference(base, current);
+  const link = (n) => `#/recetas/${id}${n ? `/${n}` : ""}`;
+  const facts = [current.servings && count(current.servings, "porción", "porciones"), current.minutes && `${current.minutes} min`].filter(Boolean);
+  const others = dish.versions.map((v, n) => ({ v, n })).filter(({ n }) => n !== version);
+
+  view.innerHTML = `${banner()}<a class="back" href="#/recetas">‹&nbsp; Recetario</a>
+  <article class="card">
+    <header>
+      <span class="number">${dish.number}</span><h1>${esc(dish.name)}</h1>
+      ${icon(dish.icon, 148)}
+      ${version ? `<p><b>Variación:</b> ${esc(current.title)}</p>` : ""}
+      <p>${esc(current.summary)}</p>
+      ${facts.length ? `<p class="facts">${facts.map((f) => `<span>${f}</span>`).join("")}</p>` : ""}
+    </header>
+    ${dish.versions.length > 1 ? `<div class="versions" role="group" aria-label="Versiones">${dish.versions.map((_, n) => `<a href="${link(n)}" ${n === version ? 'aria-current="true"' : ""}>${n ? `Variación ${n}` : "Base"}</a>`).join("")}</div>` : ""}
+    ${current.incomplete ? '<p class="warning">El video deja la receta completa en otro sitio. Aquí está solo lo que muestra.</p>' : ""}
+    <h2 class="rule">Ingredientes</h2>
+    <ul class="ingredients">${current.ingredients
+      .map((i) => {
+        const detail = [amount(i) || "sin cantidad", i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
+        const added = version && adds.includes(i.name);
+        return `<li ${added ? 'class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${added ? '<small class="tag">se agrega</small>' : ""}</div></li>`;
+      })
+      .join("")}</ul>
+    ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
+    ${current.steps.length ? `<h2 class="rule">Preparación</h2><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
+    <a class="source" href="${esc(current.source.url)}" target="_blank" rel="noopener noreferrer">Ver el video de @${esc(current.source.creator)}</a>
+    ${others.length ? `<h2 class="rule">Otras versiones</h2>${others.map(({ v, n }) => variation(base, v, link(n), n)).join("")}` : ""}
+  </article>`;
+}
+
+function variation(base, v, href, n) {
+  const { adds, drops } = difference(base, v);
+  return `<section class="variation"><h3>${esc(v.title)}</h3>
+    ${n && adds.length ? `<p><span class="swap">Agrega:</span> ${listed(adds)}</p>` : ""}
+    ${n && drops.length ? `<p><span class="lack">Sin:</span> ${listed(drops)}</p>` : ""}
+    ${n && !adds.length && !drops.length ? "<p>Los mismos ingredientes, con otras cantidades o pasos.</p>" : ""}
+    <div class="actions"><a href="${href}">Ver esta versión</a><a href="${esc(v.source.url)}" target="_blank" rel="noopener noreferrer">Video de @${esc(v.source.creator)}</a></div></section>`;
+}
+
+// Navigation
+
+function route() {
+  const [, section, id, version] = location.hash.split("/");
+  if (section === "cocinar") return { page: "suggestions" };
+  if (section === "recetas" && id) return { page: "recipe", id: decodeURIComponent(id), version: Number(version ?? 0) };
+  if (section === "recetas") return { page: "cookbook" };
+  return { page: "pantry" };
+}
+
+const banner = () => (data.demo ? '<p class="demo">Demo con recetas inventadas</p>' : "");
+const PAGES = { pantry, suggestions, cookbook, recipe };
+const scrolls = new Map();
+let shownHash = null;
+
+function render() {
+  if (shownHash !== null) scrolls.set(shownHash, scrollY);
+  const current = route();
+  PAGES[current.page](current);
+  drawTray();
+  const inCookbook = current.page === "cookbook" || current.page === "recipe";
+  for (const link of document.querySelectorAll("nav a")) {
+    const active = link.hash === (inCookbook ? "#/recetas" : "#/");
+    active ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
+  }
+  scrollTo(0, current.page === "recipe" ? 0 : (scrolls.get(location.hash) ?? 0));
+  if (shownHash !== null) view.focus({ preventScroll: true });
+  shownHash = location.hash;
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.ingredient) toggle(button.dataset.ingredient);
+  else if (button.dataset.type) {
+    Object.assign(ui, { type: button.dataset.type, query: "" });
+    view.querySelector(".search").value = "";
+    drawGrid();
+    view.querySelector('[aria-selected="true"]').scrollIntoView({ inline: "center", block: "nearest" });
+  } else if (button.dataset.kind) {
+    ui.kind = button.dataset.kind === "todo" ? null : button.dataset.kind;
+    drawDishes();
+  } else if (button.matches(".cook")) cook();
+  else if (button.matches(".clear")) {
+    held.clear();
+    ui.last = null;
+    save();
+    drawGrid();
+    drawTray();
+  }
+});
+addEventListener("hashchange", render);
+render();
