@@ -45,15 +45,12 @@ Every recipe in the demo and in these images is invented. The real recipes, the 
 ## How it works
 
 ```mermaid
-flowchart LR
-    V[Video, caption<br>and subtitles] --> G[Gemini]
-    G --> P{Pydantic<br>schema}
-    P -- "invalid: retry with the errors" --> G
-    P -- valid --> R[One stored outcome<br>per video]
-    R --> N[Ingredient catalog]
-    N --> D[Dishes and<br>variations]
-    D --> J[data.json]
-    J --> A[Static phone app]
+flowchart TB
+    V[Video, caption, and subtitles] --> G[Gemini extracts the recipes]
+    G --> P[Pydantic validates the answer]
+    P -- invalid, retry with the errors --> G
+    P -- valid --> N[Catalog and grouping<br>one name per ingredient, one entry per dish]
+    N --> A[Static phone app and data.json]
     A --> C1[Public demo<br>invented recipes]
     A --> C2[Private site<br>behind a login]
 ```
