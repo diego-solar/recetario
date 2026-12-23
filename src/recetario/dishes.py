@@ -25,7 +25,10 @@ DRAWINGS = [
     (r"onigiri|sushi|nigiri", ("d-sushi", "#e88a62", "#2f4a34")),
     (r"caldo|fondo", ("broth", "#d9a24a", "#5a4a42")),
     (r"ramen|soba|somen|udon|sopa de fideo", ("d-noodles", "#f2d57a", "#7a2f24")),
-    (r"rou fan|gyudon|burrito|don$|don |bowl|arroz|risotto|paella|chicken rice", ("d-rice", "#d98f42", "#8c3b2e")),
+    (
+        r"rou fan|gyudon|burrito|don$|don |bowl|arroz|risotto|paella|chicken rice",
+        ("d-rice", "#d98f42", "#8c3b2e"),
+    ),
     (
         r"karaage|pollo frito|nugget|tonkatsu|alita|tatsuta|pollo a la naranja|croqueta|papa frita|milanesa$|milanesa de",
         ("d-fried", "#d38a3c", "#a5602a"),
