@@ -65,10 +65,10 @@ export function suggest(data, selection) {
   return results.sort((a, b) => b.score - a.score || a.missing.length - b.missing.length);
 }
 
-/** What a version adds to the base recipe of its dish and what it leaves out. */
-export function difference(base, version) {
-  const inBase = new Set(base.ingredients.map((i) => i.name));
-  const inVersion = new Set(version.ingredients.map((i) => i.name));
+/** What a version adds to the base recipe of its dish and what it leaves out, without the staples. */
+export function difference(base, version, staples) {
+  const names = ({ ingredients }) => new Set(ingredients.map((i) => i.name).filter((name) => !staples.has(name)));
+  const inBase = names(base), inVersion = names(version);
   return {
     adds: [...inVersion].filter((name) => !inBase.has(name)),
     drops: [...inBase].filter((name) => !inVersion.has(name)),

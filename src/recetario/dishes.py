@@ -9,29 +9,40 @@ from .schema import Recipe
 
 # The first pattern found in the name of the dish picks its drawing: shape in web/icons.js, main and second color.
 DRAWINGS = [
-    (r"hamburguesa|sandwich|burger|completo|smash|dip|elvis|croque", ("d-burger", "#7a3a22", "#f0b93a")),
+    (r"desayuno", ("d-egg", "#f0a52c", "#8f5a2a")),
+    (r"^cubo", ("cube", "#7a4a1c", "#c98b42")),
+    (r"^nue[cz]|^mani|^almendra", ("nuts", "#b5702a", "#e0b07a")),
+    (r"^queso|tabla de queso", ("cheese", "#f0b93a", "#f8d877")),
+    (r"^salchicha", ("sausage", "#b5482f", "#7a2a1c")),
+    (
+        r"hamburguesa|sandwich|lomito|burger|completo|smash|dip|elvis|croque",
+        ("d-burger", "#7a3a22", "#f0b93a"),
+    ),
     (r"gyoza|dumpling|empanadit|wonton|lasana de gyoza", ("d-dumplings", "#f3e3c0", "#c9a878")),
     (r"taco|quesa|tostada de", ("d-taco", "#a5452f", "#5f8f3a")),
     (r"pizza", ("d-pizza", "#f0c456", "#c0392b")),
     (r"yakitori|brocheta|anticucho", ("d-skewers", "#c07a3a", "#7a4418")),
-    (r"onigiri|sushi", ("d-sushi", "#e88a62", "#2f4a34")),
+    (r"onigiri|sushi|nigiri", ("d-sushi", "#e88a62", "#2f4a34")),
     (r"caldo|fondo", ("broth", "#d9a24a", "#5a4a42")),
     (r"ramen|soba|somen|udon|sopa de fideo", ("d-noodles", "#f2d57a", "#7a2f24")),
-    (r"don$|don |bowl|arroz|risotto|paella|chicken rice", ("d-rice", "#d98f42", "#8c3b2e")),
+    (r"rou fan|gyudon|burrito|don$|don |bowl|arroz|risotto|paella|chicken rice", ("d-rice", "#d98f42", "#8c3b2e")),
     (
-        r"karaage|pollo frito|nugget|tonkatsu|alita|tatsuta|naranja|croqueta|papas frita",
+        r"karaage|pollo frito|nugget|tonkatsu|alita|tatsuta|pollo a la naranja|croqueta|papa frita|milanesa$|milanesa de",
         ("d-fried", "#d38a3c", "#a5602a"),
     ),
     (r"yakisoba|fideo|tallarin", ("d-pasta", "#d9a24a", "#7a3a22")),
-    (r"pasta|carbonara|espagueti|lasana|ragu|macarron|orzo|noqui", ("d-pasta", "#f0cf6a", "#c0392b")),
+    (
+        r"pasta|carbonara|amatriciana|gricia|cacio|pappardelle|espagueti|lasana|ragu|macarron|orzo|noqui",
+        ("d-pasta", "#f0cf6a", "#c0392b"),
+    ),
     (r"sukiyaki|chanko|hot pot|pien|nabe|olla|completo", ("d-pot", "#c98b42", "#3a3f45")),
     (r"sopa|consome|crema de", ("d-stew", "#d9a24a", "#5a7f8a")),
     (
         r"curry|guiso|estofado|bourguignon|nikujaga|osobuco|osso|cazuela|aji de gallina|ragout",
         ("d-stew", "#a5562a", "#5a6a5a"),
     ),
-    (r"ensalada", ("d-salad", "#7fb24a", "#d93a2b")),
-    (r"desayuno|huevo|egg", ("d-egg", "#f0a52c", "#8f5a2a")),
+    (r"ensalada|burrata", ("d-salad", "#7fb24a", "#d93a2b")),
+    (r"huevo|egg", ("d-egg", "#f0a52c", "#8f5a2a")),
     (r"pollo|chicken|pavo", ("d-roast", "#c9803a", "#5f8f3a")),
     (r"pescado|atun|salmon|ceviche|ostra|jurel", ("d-fish", "#7a9fb0", "#e3e8e4")),
     (r"albondiga", ("d-fried", "#9a5230", "#6b3218")),
@@ -39,10 +50,11 @@ DRAWINGS = [
         r"lomo|filete|steak|carne|bistec|cerdo|char siu|plateada|entrana|costill|tataki",
         ("d-steak", "#c9604f", "#5f8f3a"),
     ),
+    (r"kleftiko", ("d-roast", "#a5562a", "#d9b56a")),
     (r"cafe|latte|espresso|coffee", ("coffee", "#5a3018", "#e8e2d5")),
     (r"limonada|jugo|te |agua|trago|refresco", ("glass", "#f2dc6a", "#fbf6d0")),
     (r"jarabe|sirope|oleo|almibar", ("bottle", "#e8952a", "#c0392b")),
-    (r"scone|pan |masa|brioche", ("d-bread", "#d9a052", "#f3dfb0")),
+    (r"scone|dobladita|pan |masa|brioche", ("d-bread", "#d9a052", "#f3dfb0")),
     (r"mayonesa|mantequilla|miso|mascarpone", ("paste", "#f3e6b8", "#6b4a34")),
 ]
 BY_KIND = {
@@ -82,12 +94,11 @@ def completeness(version: Version) -> tuple[int, int, int]:
     return (not recipe.incomplete, stated + len(recipe.steps), len(recipe.ingredients))
 
 
-def group(versions: list[Version], names: dict[str, list[str]]) -> list[Dish]:
-    """`names` maps the name of a dish to other names for it. The most complete recipe of a dish is its base."""
-    canonical = {key(alias): name for name, aliases in names.items() for alias in (name, *aliases)}
+def group(versions: list[Version]) -> list[Dish]:
+    """Recipes with the same dish name are one dish. The most complete one is its base."""
     groups: dict[str, tuple[str, list[Version]]] = {}
     for version in versions:
-        name = canonical.get(key(version.recipe.dish), version.recipe.dish)
+        name = version.recipe.dish
         groups.setdefault(key(name), (name, []))[1].append(version)
     dishes = [
         Dish(name[0].upper() + name[1:], tuple(sorted(found, key=completeness, reverse=True)))

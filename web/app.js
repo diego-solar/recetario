@@ -35,7 +35,7 @@ for (const dish of data.dishes) {
   }
 }
 const types = data.types
-  .map((t) => ({ name: t.name, ingredients: t.ingredients.filter((i) => !staples.has(i.name)) }))
+  .map((t) => ({ name: t.name, ingredients: t.ingredients.filter((i) => !staples.has(i.name)).sort((a, b) => uses.get(b.name) - uses.get(a.name)) }))
   .filter((t) => t.ingredients.length);
 
 const held = new Set(load().filter((name) => icons.has(name)));
@@ -217,7 +217,7 @@ function recipe({ id, version }) {
     return;
   }
   const base = dish.versions[0];
-  const { adds, drops } = difference(base, current);
+  const { adds, drops } = difference(base, current, staples);
   const link = (n) => `#/recetas/${id}${n ? `/${n}` : ""}`;
   const facts = [current.servings && count(current.servings, "porción", "porciones"), current.minutes && `${current.minutes} min`].filter(Boolean);
   const others = dish.versions.map((v, n) => ({ v, n })).filter(({ n }) => n !== version);
@@ -249,7 +249,7 @@ function recipe({ id, version }) {
 }
 
 function variation(base, v, href, n) {
-  const { adds, drops } = difference(base, v);
+  const { adds, drops } = difference(base, v, staples);
   return `<section class="variation"><h3>${esc(v.title)}</h3>
     ${n && adds.length ? `<p><span class="swap">Agrega:</span> ${listed(adds)}</p>` : ""}
     ${n && drops.length ? `<p><span class="lack">Sin:</span> ${listed(drops)}</p>` : ""}
