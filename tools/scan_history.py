@@ -16,6 +16,7 @@ from recetario.paths import COLLECTION, EXTRACTIONS, ROOT, VIDEOS
 FORBIDDEN_PATH = re.compile(
     r"^(context|private|dist)/|(^|/)\.env($|\.(?!example$))|\.(mp4|m4a|webm|vtt|srt|jpe?g|webp|gif|info\.json)$"
 )
+ALLOWED_PATHS = {"docs/media/demo.gif"}  # recorded by tools/showcase.py from the invented recipes
 KEY = re.compile(rb"AIza[\w-]{30,}|AQ\.[\w-]{30,}|gh[pousr]_\w{30,}|-----BEGIN [A-Z ]*PRIVATE KEY")
 WINDOW = 40
 
@@ -64,7 +65,8 @@ def private_texts() -> list[str]:
 
 def main() -> int:
     history = blobs()
-    problems = [f"{path}: forbidden path" for path, _ in history.values() if FORBIDDEN_PATH.search(path)]
+    paths = {path for path, _ in history.values()} - ALLOWED_PATHS
+    problems = [f"{path}: forbidden path" for path in sorted(paths) if FORBIDDEN_PATH.search(path)]
     problems += [f"{path}: looks like a key" for path, content in history.values() if KEY.search(content)]
     messages = git("log", "--all", "--format=%an %ae %B").decode()
     private = COLLECTION.exists()

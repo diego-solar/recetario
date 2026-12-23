@@ -1,30 +1,98 @@
+<div align="center">
+
+<img src="web/icon.svg" alt="" width="88">
+
 # Recetario
 
-Recetario turns a personal collection of 156 cooking videos into a cookbook in Chilean Spanish, made to be used from a phone in the kitchen.
+A phone cookbook in Chilean Spanish, extracted from 156 cooking videos with a multimodal LLM.
 
-You tap the ingredients you have, and the app says which dishes you can cook, what is missing and what can be swapped. Several videos of the same dish become one dish with optional variations, and each version links to the video that teaches it.
+[![CI](https://github.com/diego-solar/recetario/actions/workflows/ci.yml/badge.svg)](https://github.com/diego-solar/recetario/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab.svg)](pyproject.toml)
 
-Try the [demo](https://recetario-demo.diego-solarf.workers.dev) on a phone. All its recipes are invented.
+**[Open the live demo](https://recetario-demo.diego-solarf.workers.dev)** ·
+[Design decisions](docs/decisions.md) ·
+[Evaluation](#evaluation) ·
+[Run it](#run-it)
 
-This repository holds the code and the demo. The real recipes, the captions, the subtitles and the videos are private and are not here. [CREDITOS.md](CREDITOS.md) thanks the 100 creators of the collection.
+<img src="docs/media/demo.gif" alt="Tour of the app: ingredients are picked, dropped into a pot, and matched to two dishes. One dish opens with its steps and its other versions." width="320">
+
+</div>
+
+Saved cooking videos are hard to cook from. You cannot search them by what is in the fridge, and five videos of the same dish stay five videos.
+
+Recetario reads each video once and stores its recipes as structured data. You tap the ingredients you have, and the app says which dishes you can cook, what is missing, and what can be swapped. Several videos of the same dish become one dish with variations, and each version links to the video that teaches it.
+
+## Screens
+
+<table>
+<tr>
+<td width="25%"><img src="docs/media/ingredients.png" alt="Grid of vegetables with garlic, onion and spring onion selected"></td>
+<td width="25%"><img src="docs/media/suggestions.png" alt="One dish to cook now and one with missing ingredients"></td>
+<td width="25%"><img src="docs/media/dishes.png" alt="List of dishes with the icons of their ingredients"></td>
+<td width="25%"><img src="docs/media/recipe.png" alt="Recipe card with a base version and two variations"></td>
+</tr>
+<tr>
+<td><b>Pick.</b> Ingredients are grouped by food type. The selection survives a reload.</td>
+<td><b>Match.</b> "Falta" lists what is missing. "Cambio" names the substitute you already have.</td>
+<td><b>Browse.</b> The list has search and filters by type of dish.</td>
+<td><b>Cook.</b> A quantity that the video does not state is shown as "sin cantidad".</td>
+</tr>
+</table>
+
+Every recipe in the demo and in these images is invented. The real recipes, the captions, the subtitles, and the videos are private and are not in this repository. [CREDITOS.md](CREDITOS.md) thanks the 100 creators of the collection.
 
 ## How it works
 
-1. `recetario.download` fetches the videos of one private listing, one at a time and with pauses.
-2. `recetario.extract` sends each video, its caption and its subtitles to Gemini and asks for zero, one or several recipes. Pydantic checks the answer before anything is stored. An invalid answer goes back to the model with the errors, and after three attempts the video is recorded as failed with the reason.
-3. `recetario.ingredients` maps every spelling to one entry of [a hand-written catalog](data/ingredientes.toml). "Palta", "aguacate" and "avocado" are one ingredient with one food type.
-4. `recetario.dishes` groups the recipes of the same dish. The most complete one is the base and the others are its variations. A private file fixes the dish of the recipes that the model named differently.
+```mermaid
+flowchart LR
+    V[Video, caption<br>and subtitles] --> G[Gemini]
+    G --> P{Pydantic<br>schema}
+    P -- "invalid: retry with the errors" --> G
+    P -- valid --> R[One stored outcome<br>per video]
+    R --> N[Ingredient catalog]
+    N --> D[Dishes and<br>variations]
+    D --> J[data.json]
+    J --> A[Static phone app]
+    A --> C1[Public demo<br>invented recipes]
+    A --> C2[Private site<br>behind a login]
+```
+
+1. `recetario.download` fetches the videos of one listing, one at a time and with pauses.
+2. `recetario.extract` sends each video, its caption, and its subtitles to Gemini and asks for zero, one, or several recipes. An invalid answer goes back to the model with the errors. After three attempts, the video is recorded as failed with the reason.
+3. `recetario.ingredients` maps every spelling to one entry of [a hand-written catalog](data/ingredientes.toml). "Palta", "aguacate", and "avocado" are one ingredient with one food type.
+4. `recetario.dishes` groups the recipes of the same dish. The most complete one is the base, and the others are its variations.
 5. `recetario.build` writes a static site: the files in `web/` and one `data.json`.
 
-The app is plain JavaScript, HTML and CSS, without a build step. It scores each dish by the main ingredients you have, gives partial credit for [known substitutes](data/sustitutos.toml), and never counts water, salt or oil as missing.
+In the browser, [`web/matching.js`](web/matching.js) scores each dish by the main ingredients you have. It gives partial credit for [known substitutes](data/sustitutos.toml) and never counts water, salt, or oil as missing.
 
-A quantity that the video does not state is stored as unknown and shown as "sin cantidad". The schema rejects a quantity that the model marks as only seen on camera.
+## Stack
+
+| Part | Tool | Why |
+| --- | --- | --- |
+| Extraction | Gemini `gemini-3.5-flash-lite` | It reads image, audio, and on-screen text in one request, and the free tier covers the collection |
+| Validation | Pydantic 2 | One schema is both the JSON schema sent to the model and the check on its answer |
+| Download | yt-dlp | It reads a whole collection without a login |
+| Data | TOML and one JSON file | 180 recipes take 381 KB, so there is no database to run |
+| App | Plain JavaScript, HTML, and CSS | Four screens need no framework and no build step |
+| Hosting | Cloudflare Workers and Access | Static files and a login for one user, both on the free plan |
+| Tests | pytest and Playwright | The app and the login check run in a real Chromium |
+| CI | GitHub Actions and Ruff | Every push also scans the whole git history for private content |
+
+## Decisions
+
+[docs/decisions.md](docs/decisions.md) has the alternatives and the evidence for each one. These four shaped the project most:
+
+- **An unknown quantity stays unknown.** The schema rejects a quantity that the model only saw on camera. A recipe with a gap is usable, and one with an invented number is not.
+- **The prompt changed only against labeled videos.** Going from medium to high image resolution took the wrong quantities on the 11 check videos from 4 to 0.
+- **Every request to the private site is checked twice.** Cloudflare Access asks for the login, and the Worker verifies the token again. Real recipes went up only after 27 anonymous requests were refused.
+- **The public demo has its own invented recipes.** They go through the same code as the real ones, so you can try the app without seeing any creator's content.
 
 ## Evaluation
 
 An AI (Claude) wrote the labels, not a person. It looked at frames of each video and read the caption and the subtitles, without the audio, so what is only spoken in a video without subtitles can be missing from the labels.
 
-The 30 labeled videos include some without a caption, vlogs without a recipe, videos with several recipes, and text in English, Spanish and Japanese. The first 22 guided the prompt, so their scores are optimistic. The other 8 were drawn at random once the prompt was final and labeled before reading what the model had extracted.
+The 30 labeled videos include some without a caption, vlogs without a recipe, videos with several recipes, and text in English, Spanish, and Japanese. The first 22 guided the prompt, so their scores are optimistic. The other 8 were drawn at random once the prompt was final and labeled before reading what the model had extracted.
 
 | Measure | Tuning (11) | Checked while tuning (11) | Blind (8) |
 | --- | --- | --- | --- |
@@ -38,39 +106,40 @@ The 30 labeled videos include some without a caption, vlogs without a recipe, vi
 
 The blind set is small and easier than the rest: 6 of its 8 videos write out their quantities. Read its scores next to the other two, not alone.
 
-All 156 videos have an outcome: 153 with recipes, 3 without and none failed. They gave 180 recipes of 152 dishes.
+"Invented" counts a quantity where the label has none. "Wrong" counts a quantity that differs from the stated one.
 
-"Invented" counts a quantity where the label has none. "Wrong" counts a quantity that differs from the stated one. The model is `gemini-3.5-flash-lite`, on the free tier.
-
-The labels quote private content, so they are not in this repository. `python -m recetario.evaluate` prints the table for anyone with their own collection.
+All 156 videos have an outcome: 153 with recipes, 3 without, and none failed. They gave 180 recipes of 152 dishes. The labels quote private content, so they are not in this repository. `python -m recetario.evaluate` prints the table for anyone with their own collection.
 
 ## Run it
 
-You need Python 3.13.
+You need Python 3.13. These commands install the project, build the demo, and serve it at `http://127.0.0.1:8000`:
 
 ```
 pip install -e .[dev]
 playwright install chromium
 python -m recetario.build demo
 python tools/serve.py dist/demo 8000
-pytest
 ```
 
-The tests cover the schema, the catalog, the grouping and the evaluator, and they use the app in a browser with the size of a phone.
+`pytest` runs the tests. They cover the schema, the catalog, the grouping, the evaluator, the login check of the private site, and the app in a browser with the size of a phone.
 
-To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract` and `recetario.build private`. Downloading may go against the terms of the platform, so read them first.
+To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract`, and `recetario.build private`. Downloading may go against the terms of the platform, so read them first.
 
-### Publish it
+[docs/publishing.md](docs/publishing.md) explains how to publish both sites and how to record the images of this page again.
 
-`npx wrangler deploy -c wrangler.demo.jsonc` publishes the demo on Cloudflare.
+## Limits
 
-The private site sits behind Cloudflare Access, which asks for the login. `worker/private.js` checks the token of Access again on every request and answers 403 without a valid one. Its Wrangler configuration is not in the repository. It needs `run_worker_first`, or Cloudflare serves the files before the check. Publish it first with the demo, run `python tools/check_refusal.py <url>`, and upload real recipes only if nothing gets through.
+- The labels come from an AI. A person has not audited them.
+- The catalog, the substitutes, and the merged dishes are maintained by hand. The build stops at an ingredient that the catalog does not have.
+- The app needs a connection. It does not work offline yet.
 
-`tools/scan_history.py` looks for keys and private text in every commit.
+## How it was built
+
+Diego Solar set the goal, the limits, and the product decisions. Claude Code wrote the code and chose the stack within those limits. The work ran against a written list of finish conditions, such as "a test proves that an invalid response is rejected" and "an anonymous request to the private app is refused".
 
 ## Design and credits
 
-The inventory and the cookbook of *The Legend of Zelda: Breath of the Wild* inspired the layout. Nintendo has no connection with this project, and the repository contains none of its images, fonts, sounds or texts. The icons are original drawings in [web/icons.js](web/icons.js).
+The inventory and the cookbook of *The Legend of Zelda: Breath of the Wild* inspired the layout. Nintendo has no connection with this project, and the repository contains none of its images, fonts, sounds, or texts. The icons are original drawings in [web/icons.js](web/icons.js).
 
 The [Alegreya](https://github.com/huertatipografica/Alegreya) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) typefaces are by Juan Pablo del Peral for Huerta Tipográfica, under the [SIL Open Font License](web/fonts/OFL.txt).
 
