@@ -4,7 +4,9 @@ Recetario turns a personal collection of 156 cooking videos into a cookbook in C
 
 You tap the ingredients you have, and the app says which dishes you can cook, what is missing and what can be swapped. Several videos of the same dish become one dish with optional variations, and each version links to the video that teaches it.
 
-This repository holds the code and a demo with invented recipes. The real recipes, the captions, the subtitles and the videos are private and are not here. [CREDITOS.md](CREDITOS.md) thanks the 100 creators of the collection.
+Try the [demo](https://recetario-demo.diego-solarf.workers.dev) on a phone. All its recipes are invented.
+
+This repository holds the code and the demo. The real recipes, the captions, the subtitles and the videos are private and are not here. [CREDITOS.md](CREDITOS.md) thanks the 100 creators of the collection.
 
 ## How it works
 
@@ -58,7 +60,13 @@ The tests cover the schema, the catalog, the grouping and the evaluator, and the
 
 To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract` and `recetario.build private`. Downloading may go against the terms of the platform, so read them first.
 
-`worker/private.js` serves the private site on Cloudflare. It checks the login token of Cloudflare Access on every request and answers 403 without one. `tools/scan_history.py` looks for keys and private text in every commit.
+### Publish it
+
+`npx wrangler deploy -c wrangler.demo.jsonc` publishes the demo on Cloudflare.
+
+The private site sits behind Cloudflare Access, which asks for the login. `worker/private.js` checks the token of Access again on every request and answers 403 without a valid one. Its Wrangler configuration is not in the repository. It needs `run_worker_first`, or Cloudflare serves the files before the check. Publish it first with the demo, run `python tools/check_refusal.py <url>`, and upload real recipes only if nothing gets through.
+
+`tools/scan_history.py` looks for keys and private text in every commit.
 
 ## Design and credits
 
