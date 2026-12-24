@@ -1,0 +1,31 @@
+# Invented building blocks for the control collections. They test the scoring, not recipes.
+
+[[familia]]
+titulos = ["Guiso de invierno", "Estofado de la olla grande", "Cazuela lenta", "Puchero de domingo", "Guiso oscuro al vino"]
+ingredientes = ["carne de vacuno", "papa", "zanahoria", "vino tinto", "caldo de carne", "laurel", "cebolla", "pasta de tomate", "apio", "harina"]
+pasos = ["Dora la carne por tandas en la olla.", "Vierte el vino y deja que se reduzca.", "Tapa y cocina a fuego lento por horas.", "Agrega las papas cuando la carne esté blanda.", "Suma el caldo y el laurel.", "Deja espesar la salsa del guiso.", "Hierve suave hasta que la carne se deshaga.", "Ablanda la zanahoria con el apio."]
+
+[[familia]]
+titulos = ["Torta de la tarde", "Queque esponjoso", "Bizcocho dulce", "Galletas de la merienda", "Postre de vainilla"]
+ingredientes = ["harina", "azúcar", "huevo", "mantequilla", "vainilla", "leche", "chocolate", "crema", "polvos de hornear", "canela"]
+pasos = ["Bate la mantequilla con el azúcar hasta que esté cremosa.", "Agrega los huevos uno a uno.", "Tamiza la harina e intégrala con movimientos suaves.", "Vierte la mezcla en un molde enmantequillado.", "Hornea hasta que un palillo salga limpio.", "Enfría antes de desmoldar.", "Decora con crema batida.", "Derrite el chocolate a baño María."]
+
+[[familia]]
+titulos = ["Sopa de fideos", "Caldo con fideos y huevo", "Tazón de fideos calientes", "Ramen casero", "Fideos en caldo claro"]
+ingredientes = ["dashi", "miso", "salsa de soya", "mirin", "cebollín", "fideo udon", "alga nori", "jengibre", "tofu", "champiñón shiitake"]
+pasos = ["Calienta el dashi sin que llegue a hervir.", "Disuelve el miso en un poco de caldo.", "Cuece los fideos aparte y escúrrelos.", "Reparte los fideos en tazones hondos.", "Vierte el caldo caliente sobre los fideos.", "Termina con cebollín y alga nori.", "Remoja los champiñones secos.", "Agrega la salsa de soya y el mirin al caldo."]
+
+[[familia]]
+titulos = ["Ensalada fresca", "Ensalada de verano", "Tomates aliñados", "Ensalada verde con limón", "Bol crudo de verduras"]
+ingredientes = ["lechuga", "tomate", "pepino", "palta", "limón", "aceite de oliva", "cilantro", "cebolla morada", "rúcula", "choclo"]
+pasos = ["Lava y seca las hojas.", "Corta el tomate y el pepino en cubos.", "Aliña con limón y aceite de oliva.", "Mezcla las verduras con las manos.", "Sirve fría de inmediato.", "Pica el cilantro muy fino.", "Corta la palta en láminas.", "Remoja la cebolla morada en agua fría."]
+
+[[familia]]
+titulos = ["Pollo frito crujiente", "Bocados fritos", "Alitas crujientes", "Nuggets caseros", "Pollo apanado"]
+ingredientes = ["muslo de pollo", "maicena", "panko", "huevo", "ajo", "paprika", "harina", "pimienta", "mayonesa", "aceite"]
+pasos = ["Marina el pollo con ajo y pimienta.", "Pasa cada trozo por harina, huevo y panko.", "Calienta abundante aceite en una olla.", "Fríe por tandas hasta que esté crujiente.", "Escurre sobre una rejilla.", "Fríe por segunda vez para que quede más crocante.", "Sacude el exceso de maicena.", "Sirve los trozos fritos con mayonesa."]
+
+[[familia]]
+titulos = ["Limonada fría", "Refresco de hierbas", "Trago sin alcohol", "Jugo con hielo", "Té helado"]
+ingredientes = ["limón", "hielo", "menta", "azúcar", "agua", "naranja", "miel", "té verde", "frutilla", "jengibre"]
+pasos = ["Machaca la menta en el fondo del vaso.", "Exprime los limones y cuela el jugo.", "Llena el vaso con hielo.", "Revuelve hasta disolver el azúcar.", "Completa con agua fría.", "Decora el vaso con una rodaja de naranja.", "Infusiona el té y déjalo enfriar.", "Licúa la fruta con miel."]
