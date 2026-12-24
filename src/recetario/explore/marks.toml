@@ -34,3 +34,22 @@ max_kind_ami = 0.60
 
 [techniques]
 min_covered = 0.90        # share of dishes with 2 or more recognized techniques; below it, "not testable"
+
+# Added later for label propagation, again before any code that computes its scores.
+# A person gives some dishes a group. How well do the other dishes get theirs?
+[propagation]
+seeds = [1, 2, 3, 5, 10, 20]  # labelled dishes per group; a group with fewer gives all that it has
+decision_seeds = 5        # the marks apply here and nowhere else on the curve
+neighbours = 10           # of the similarity graph
+alpha = 0.8               # label spreading: how much a dish listens to its neighbours
+vote = 5                  # neighbours in the simple weighted vote that propagation has to beat
+repeats = 100             # random choices of seeds; half of each group is always held out for the test
+shuffles = 300            # shuffled labels; 8 candidates and Holm need p <= 0.00625
+shuffle_repeats = 10
+significance = 0.05       # after Holm
+min_accuracy = 0.70       # mean recall of the groups on held-out dishes, so a big group does not dominate
+min_gain = 0.05           # over the vote with the same seeds, or the extra machinery is not worth it
+min_worst_group = 0.40    # recall of the worst group
+min_labelled = 80         # below any of these three there is no verdict
+min_groups = 4
+min_per_group = 12        # smaller groups are left out and named
