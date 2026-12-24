@@ -1,0 +1,36 @@
+# Pass marks of the unsupervised exploration, written before any code that computes a score existed.
+# docs/unsupervised.md explains each one. The runner reads this file and has no thresholds of its own.
+# Do not edit a mark after seeing a score on the real recipes. If one is wrong, say so and collect new recipes.
+
+[protocol]
+seed = 20261224
+shuffles = 300            # per baseline; 11 candidates and Holm need p <= 0.0045, and 1/301 = 0.0033
+stability_splits = 40     # random halves of the real data
+stability_shuffles = 60   # shuffled collections that go through the split-half test
+stability_shuffle_splits = 5
+min_dishes = 100          # below this the runner prints numbers and no verdict
+clusters = [4, 5, 6, 8, 10, 12, 15]   # tried by k-means and Ward; the best silhouette wins, also in each shuffle
+density_min_size = [5, 8, 12]         # the same for HDBSCAN
+topics = [4, 6, 8, 10]                # the same for NMF and LDA, by coherence
+components = 15           # principal components kept before clustering
+
+[clusters]
+alpha = 0.05              # after Holm over all candidates, against BOTH baselines
+min_margin = 0.10         # silhouette minus the median shuffled silhouette, for the stricter baseline
+min_stability = 0.70      # median split-half ARI; must also exceed the 95th percentile of shuffled data
+min_assigned = 0.80       # share of dishes in some cluster
+min_clusters = 4
+max_largest = 0.40        # share of dishes in the largest cluster
+max_kind_ami = 0.60       # above this the clusters only repeat "tipo", a filter that the app already has
+
+[topics]
+alpha = 0.05
+min_margin = 0.10         # held-out NPMI of the top words minus the shuffled median
+min_stability = 0.50      # median share of the 10 top words that matched topics of the two halves have in common
+min_assigned = 0.80       # share of dishes whose first topic weighs at least 0.4
+min_clusters = 4          # topics that are the first topic of at least 5 dishes
+max_largest = 0.40
+max_kind_ami = 0.60
+
+[techniques]
+min_covered = 0.90        # share of dishes with 2 or more recognized techniques; below it, "not testable"
