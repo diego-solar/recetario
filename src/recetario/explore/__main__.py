@@ -25,9 +25,7 @@ def explore(data: Corpus, embed: features.Embed, protocol: dict, jobs: int = 1) 
     used = [features.technique_set(doc) for doc in docs]
     covered = sum(len(found) >= 2 for found in used) / len(docs)
 
-    text = features.Text(docs, embed)
-    technique = features.Items("techniques", used)
-    ingredient = features.Items("ingredient vectors", [features.ingredient_set(d) for d in docs], embed)
+    text, technique, ingredient = features.sources(docs, embed)
     others = {}
     if extra:
         others = {

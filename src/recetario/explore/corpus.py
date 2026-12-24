@@ -75,3 +75,9 @@ def control(strength: float, seed: int = 0, size: int = 150) -> Corpus:
         title = f"{part('titulos')} con {part('ingredientes')} y {part('ingredientes')}"
         dishes.append(Doc(title, f"control {n}", "plato", ingredients, steps))
     return Corpus(f"control-{strength:g}", dishes, [])
+
+
+def control_families(size: int = 150) -> list[str]:
+    """The family that each control recipe was planted in, also at strength 0, where it left no trace."""
+    count = len(tomllib.loads((HERE / "control.toml").read_text(encoding="utf-8"))["familia"])
+    return [f"family {n % count}" for n in range(size)]

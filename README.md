@@ -126,7 +126,7 @@ To process your own collection, install `.[pipeline]`, put the listing in `priva
 
 ## Exploration
 
-[docs/unsupervised.md](docs/unsupervised.md) asks whether the recipes form natural groups. The pass marks were written before the code. It has not been run on the real collection yet, and the demo run only checks that the pipeline works.
+[docs/unsupervised.md](docs/unsupervised.md) asks whether the recipes form natural groups, and whether a few labelled dishes are enough to group the rest. The pass marks were written before the code. It has not been run on the real collection yet, and the demo run only checks that the pipeline works.
 
 ## Limits
 

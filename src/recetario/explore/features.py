@@ -182,3 +182,12 @@ class StepWords:
     def shuffled(self, rng: np.random.Generator) -> np.ndarray:
         """Swaps whole steps. Swapping words would make any set phrase, such as "fuego bajo", look like a theme."""
         return self.join(rng.permutation(self.steps), self.owner, self.count)
+
+
+def sources(docs: list[Doc], embed: Embed) -> tuple[Text, Items, Items]:
+    """The three representations that describe a recipe as a vector."""
+    return (
+        Text(docs, embed),
+        Items("techniques", [technique_set(d) for d in docs]),
+        Items("ingredient vectors", [ingredient_set(d) for d in docs], embed),
+    )

@@ -90,6 +90,70 @@ These are single runs, one per strength. The controls have one `kind`, so they d
 
 A full run took 2 to 5 minutes on 4 cores. Expect longer on the 2-core desktop, where it has not been run.
 
+## Label propagation: groups from a few examples
+
+The clusters above have to find the groups alone. Here a person names the group of a few dishes, and the computer spreads those labels to the rest through a graph that joins each dish to its 10 most similar ones. If it works, anyone could group their own collection by labelling a small part of it.
+
+Two methods run on four similarities (text, techniques, ingredient vectors, and the average of the three), so there are 8 candidates:
+
+- **Label propagation** keeps the labels fixed and gives every other dish the average of its neighbours.
+- **Label spreading** lets each label fade with every step.
+
+### How it is measured
+
+Half of each group is held out. The seeds come from the other half: 1, 2, 3, 5, 10, and 20 per group, always tested on the same held-out dishes, over 100 random splits. A group with fewer gives all that it has. The score is the mean recall of the groups, so a big group cannot hide the small ones.
+
+The marks are in the `[propagation]` section of [`marks.toml`](../src/recetario/explore/marks.toml), committed before the scoring code. They apply at 5 seeds per group only:
+
+| Mark | Value | Why |
+| --- | --- | --- |
+| Better than shuffled labels | p < 0.05 after Holm | Rules out luck over 8 candidates |
+| Accurate | recall ≥ 0.70 | With less, a person would correct about one dish in three |
+| Better than the simple vote | by ≥ 0.05 | The vote of the 5 most similar seeds needs no graph |
+| No broken group | worst recall ≥ 0.40 | A good average can hide a group that never works |
+
+Without 4 groups of 12 labelled dishes and 80 in total, there is no verdict.
+
+### Label and run it on the real collection
+
+```
+python -m recetario.explore.propagate private --template
+python -m recetario.explore.propagate private
+```
+
+The first command writes `private/familias.toml`, with every dish and an empty group. Fill in at least 80 of them, with 12 or more in each group. The order is random, so the first ones are a fair sample. **Label before opening `groups.md` or `suggested.toml`**, or the test will measure the computer against itself. The command never overwrites the file.
+
+The second one writes to `private/explore/`:
+
+| File | Content |
+| --- | --- |
+| `propagation.md` | The curve, the comparison, and the verdicts. Only numbers |
+| `propagation.json` | The same numbers with the rules that produced them |
+| `suggested.toml` | A group for each dish without one, the least certain first. **Private** |
+
+The 80 labels are the cost of measuring. Using it would take only the seeds: 5 for each group, if the marks are met there.
+
+How to read the verdict:
+
+- **PASS:** it is worth a trial with a person who reviews the suggestions.
+- **Fails only "beats the vote":** grouping from a few labels works, and the simple vote is enough.
+- **Fails "accurate":** look at the curve. If it still rises at 10 or 20, more labels help. If it is flat, the similarity is the limit.
+
+### Propagation controls and demo
+
+The same artificial collections as above, where chance is 0.17. Recall at 5 seeds per group, with the average of the three similarities:
+
+| Strength | Simple vote | Propagation | Candidates that beat shuffled labels | Candidates that pass |
+| --- | --- | --- | --- | --- |
+| 0, only noise | 0.15 | 0.15 | 0 of 8 | 0 of 8 |
+| 0.5 | 0.73 | 0.81 | 8 of 8 | 1 of 8 |
+| 0.8 | 0.98 | 0.99 | 8 of 8 | 1 of 8 |
+| 1, obvious | 1.00 | 1.00 | 8 of 8 | 0 of 8 |
+
+The last row is a property of the marks: when the vote is already perfect, nothing can beat it by 0.05. Propagation helps most in between and with very few labels (0.66 against 0.52 with one seed per group at strength 0.5).
+
+The demo run uses invented groups for 13 of its 15 dishes ([`demo/familias.toml`](../demo/familias.toml)). It ran all 8 candidates, wrote the three files, and gave no verdict. No candidate beat shuffled labels. **It only shows that the pipeline runs.**
+
 ## Limits
 
 - The technique list was written without seeing the real steps. Captions in other languages do not matter, because the extracted steps are in Spanish, but unusual verbs will be missed.
