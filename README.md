@@ -124,6 +124,10 @@ To process your own collection, install `.[pipeline]`, put the listing in `priva
 
 [docs/publishing.md](docs/publishing.md) explains how to publish both sites and how to record the images of this page again.
 
+## Exploration
+
+[docs/unsupervised.md](docs/unsupervised.md) asks whether the recipes form natural groups. The pass marks were written before the code. It has not been run on the real collection yet, and the demo run only checks that the pipeline works.
+
 ## Limits
 
 - The labels come from an AI. A person has not audited them.
