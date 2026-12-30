@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .collection import Video
 from .ingredients import key
-from .schema import Recipe
+from .schema import Brand, Note, Recipe
 
 # The first pattern found in the name of the dish picks its drawing: shape in web/icons.js, main and second color.
 DRAWINGS = [
@@ -75,10 +75,12 @@ KINDS_WITH_OWN_DRAWING = {"salsa", "postre", "bebida", "pan"}
 
 @dataclass(frozen=True)
 class Version:
-    """A recipe together with the video that teaches it."""
+    """A recipe together with the video that teaches it and what else that video says about it."""
 
     video: Video
     recipe: Recipe
+    notes: tuple[Note, ...]
+    brands: tuple[Brand, ...]
 
 
 @dataclass(frozen=True)

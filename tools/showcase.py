@@ -15,7 +15,7 @@ from playwright.sync_api import Page, sync_playwright
 from serve import serving
 
 from recetario.build import collect_versions, compile_data, write_site
-from recetario.demo import demo_records, demo_videos
+from recetario.demo import demo_notes, demo_records, demo_videos
 from recetario.paths import ROOT
 
 OUT = ROOT / "docs" / "media"
@@ -120,7 +120,7 @@ RECORDINGS = {
 def main() -> int:
     chosen = sys.argv[1:] or RECORDINGS
     OUT.mkdir(parents=True, exist_ok=True)
-    data = compile_data(collect_versions(demo_videos(), demo_records(), {}), demo=True)
+    data = compile_data(collect_versions(demo_videos(), demo_records(), demo_notes(), {}), demo=True)
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
         site = Path(folder) / "demo"
         write_site(data, site)

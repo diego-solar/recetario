@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 from factories import ingredient, recipe, record_of
 
+from recetario.build import collect_versions, compile_data
 from recetario.collection import Video
 from recetario.extract import ATTEMPTS, DailyQuotaReached
 from recetario.notes import answer_all, build_questions, load_notes
@@ -66,6 +67,12 @@ def run(folder, gemini, videos=(VIDEO,), recipes=(RICE, CHICKEN), again=False):
     records = {v.id: record_of(v.id, *recipes) for v in videos}
     questions = build_questions(list(videos), records, folder)
     return answer_all(questions, gemini, workers=1, again=again, folder=folder, videos=folder)
+
+
+def compiled(folder):
+    records = {VIDEO.id: record_of(VIDEO.id, RICE, CHICKEN)}
+    data = compile_data(collect_versions([VIDEO], records, load_notes(folder), {}), demo=True)
+    return {d["name"]: d["versions"][0] for d in data["dishes"]}
 
 
 def test_a_video_with_notes_is_not_asked_again(tmp_path):
@@ -133,3 +140,42 @@ def test_a_video_without_recipes_is_not_asked(tmp_path):
     gemini = FakeGemini()
     assert answer_all(build_questions([VIDEO], {}, tmp_path), gemini, 1, folder=tmp_path) == 0
     assert gemini.prompts == []
+
+
+def test_each_recipe_gets_its_own_notes_and_the_shared_ones(tmp_path):
+    notes = [note("lavar", 1), note("la piel", 2), note("la sal")]
+    brands = [brand("Faro Viejo", 1, "publicidad"), brand("Nube Baja")]
+    run(tmp_path, FakeGemini(answer(*notes, brands=brands)))
+    dishes = compiled(tmp_path)
+    assert dishes["Arroz"]["notes"] == [
+        {"kind": "razon", "text": "lavar"},
+        {"kind": "razon", "text": "la sal"},
+    ]
+    assert dishes["Pollo asado"]["notes"] == [
+        {"kind": "razon", "text": "la piel"},
+        {"kind": "razon", "text": "la sal"},
+    ]
+    assert dishes["Arroz"]["brands"] == [
+        {"name": "Faro Viejo", "product": "arroz", "standing": "publicidad"},
+        {"name": "Nube Baja", "product": "arroz", "standing": "aparece"},
+    ]
+    assert [b["name"] for b in dishes["Pollo asado"]["brands"]] == ["Nube Baja"]
+
+
+def test_the_site_leaves_out_quotes_and_what_the_recipe_already_says(tmp_path):
+    notes = [note("la sal"), note("lo repetido", in_recipe=True)]
+    run(tmp_path, FakeGemini(answer(*notes, brands=[brand("Faro Viejo")])))
+    published = json.dumps(compiled(tmp_path), ensure_ascii=False)
+    assert "la sal" in published
+    assert "lo repetido" not in published
+    assert "palabras privadas" not in published
+
+
+def test_a_note_gives_temperatures_in_celsius(tmp_path):
+    run(tmp_path, FakeGemini(answer(note("A 450 grados queda crujiente."))))
+    assert compiled(tmp_path)["Arroz"]["notes"][0]["text"] == "A 230 °C queda crujiente."
+
+
+def test_a_video_without_a_notes_file_has_empty_lists(tmp_path):
+    version = compiled(tmp_path)["Arroz"]
+    assert (version["notes"], version["brands"]) == ([], [])

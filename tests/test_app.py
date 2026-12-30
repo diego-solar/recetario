@@ -7,13 +7,15 @@ from playwright.sync_api import expect, sync_playwright
 from serve import serving
 
 from recetario.build import collect_versions, compile_data, write_site
-from recetario.demo import demo_records, demo_videos
+from recetario.demo import demo_notes, demo_records, demo_videos
 
 
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("site") / "demo"
-    write_site(compile_data(collect_versions(demo_videos(), demo_records(), {}), demo=True), folder)
+    write_site(
+        compile_data(collect_versions(demo_videos(), demo_records(), demo_notes(), {}), demo=True), folder
+    )
     with serving(folder) as url:
         yield url
 

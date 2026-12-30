@@ -1,5 +1,6 @@
 # Recetas inventadas para la demo pública. Ninguna viene de un video real.
 # Ingrediente: "nombre | cantidad unidad | preparación". "*" al inicio marca los que definen el plato y "?" los opcionales.
+# Consejo: "tipo | texto". Marca: "nombre | producto | aparece, recomendada o publicidad". Las marcas no existen.
 
 [[receta]]
 plato = "arroz del faro"
@@ -11,6 +12,8 @@ minutos = 40
 autor = "cocina_del_faro"
 ingredientes = ["*muslo de pollo | 4 unidad | en trozos", "*arroz | 2 taza", "cebolla | 1 unidad | en cubos", "ajo | 3 diente | picado", "zanahoria | 1 unidad | en cubos", "caldo de pollo | 4 taza", "limón | 1 unidad", "aceite | 2 cucharada", "sal", "?perejil"]
 pasos = ["Dora el pollo en el aceite por todos sus lados y resérvalo.", "En la misma olla ablanda la cebolla, el ajo y la zanahoria.", "Agrega el arroz, revuelve un minuto y vierte el caldo caliente.", "Devuelve el pollo, tapa y cocina a fuego bajo hasta que el arroz esté tierno.", "Exprime el limón encima antes de servir."]
+consejos = ["razon | El limón va al final porque pierde aroma si hierve con el arroz.", "tecnica | El arroz está listo cuando deja de sonar húmedo y aparecen hoyitos en la superficie.", "error | No revuelvas después de agregar el caldo, porque el arroz suelta almidón y queda pegajoso.", "sustitucion | La zanahoria se puede cambiar por zapallo en cubos chicos.", "conservacion | Dura tres días en el refrigerador. Se recalienta tapado y con una cucharada de agua.", "dato | Al día siguiente sirve de relleno para pimentones al horno."]
+marcas = ["Faro Viejo | arroz | recomendada", "Nube Baja | caldo de pollo | aparece"]
 
 [[receta]]
 plato = "arroz del faro"
@@ -113,6 +116,8 @@ porciones = 2
 autor = "plancha_caliente"
 ingredientes = ["*carne molida de vacuno | 400 g", "*pan de hamburguesa | 2 unidad", "queso cheddar | 4 rebanada", "mayonesa | 3 cucharada", "ketchup | 1 cucharada", "pepinillo | 1 unidad | picado", "?lechuga", "sal"]
 pasos = ["Forma cuatro bolitas de carne sin apretarlas.", "Aplástalas en una plancha muy caliente y sala.", "Da vuelta, pon el queso y apila de a dos.", "Mezcla la mayonesa, el ketchup y el pepinillo para la salsa y arma."]
+consejos = ["razon | La carne se aplasta en el primer medio minuto, porque después pierde jugo.", "error | No sales la carne antes de formar las bolitas, porque queda dura."]
+marcas = ["Tía Nadie | ketchup | publicidad", "Vaca Lunar | queso cheddar | aparece"]
 
 [[receta]]
 plato = "pasta del domingo"
@@ -185,6 +190,7 @@ minutos = 70
 autor = "azúcar_quemada"
 ingredientes = ["*leche condensada | 1 lata", "*huevo | 4 unidad", "leche | 1.5 taza", "azúcar | 1 taza", "vainilla | 1 cucharadita"]
 pasos = ["Haz un caramelo con el azúcar y viértelo en el molde.", "Bate los demás ingredientes sin hacer espuma.", "Hornea a baño María a 170 grados por una hora.", "Enfría antes de desmoldar."]
+marcas = ["Cumbre Dormida | leche condensada | aparece"]
 
 [[receta]]
 plato = "limonada de la terraza"
@@ -196,6 +202,7 @@ minutos = 5
 autor = "azúcar_quemada"
 ingredientes = ["*limón | 5 unidad", "menta | 1 puñado", "azúcar | 4 cucharada", "agua | 1 l", "hielo"]
 pasos = ["Machaca la menta con el azúcar.", "Agrega el jugo de limón y el agua fría.", "Sirve con hielo."]
+consejos = ["error | No machaques la menta hasta deshacerla, porque amarga.", "sustitucion | El azúcar se puede cambiar por miel disuelta en un poco de agua tibia."]
 
 [[receta]]
 plato = "huevos del guardabosques"

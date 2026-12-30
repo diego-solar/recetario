@@ -1,11 +1,11 @@
-"""Turns the made-up recipes of the demo into the same records that a real video produces."""
+"""Turns the made-up recipes and notes of the demo into the same records that a real video produces."""
 
 import tomllib
 from functools import cache
 
 from .collection import Video
 from .paths import ROOT
-from .schema import Extraction, Ingredient, Recipe, VideoRecord
+from .schema import Brand, Extraction, Ingredient, Note, Notes, NotesRecord, Recipe, VideoRecord
 
 SOURCE = ROOT / "demo" / "recetas.toml"
 
@@ -63,4 +63,25 @@ def demo_records() -> dict[str, VideoRecord]:
         records[f"demo-{n}"] = VideoRecord(
             video_id=f"demo-{n}", model="none", prompt_version=0, outcome="recipes", extraction=extraction
         )
+    return records
+
+
+def read_note(line: str) -> Note:
+    kind, text = (part.strip() for part in line.split("|"))
+    return Note(recipe=None, kind=kind, text=text, quote=line, source="caption", in_recipe=False)
+
+
+def read_brand(line: str) -> Brand:
+    name, product, standing = (part.strip() for part in line.split("|"))
+    return Brand(recipe=None, name=name, product=product, standing=standing, quote=line, source="caption")
+
+
+def demo_notes() -> dict[str, NotesRecord]:
+    records = {}
+    for n, entry in enumerate(entries(), 1):
+        answer = Notes(
+            brands=[read_brand(line) for line in entry.get("marcas", [])],
+            notes=[read_note(line) for line in entry.get("consejos", [])],
+        )
+        records[f"demo-{n}"] = NotesRecord(video_id=f"demo-{n}", model="none", asked="", answer=answer)
     return records
