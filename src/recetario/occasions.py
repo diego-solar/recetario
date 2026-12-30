@@ -13,16 +13,17 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 
 from pydantic import Field
 
+from .asking import Ask, answer_pending, write
 from .build import collect_versions
 from .collection import Video, load_collection
 from .extract import (
     DEFAULT_MODEL,
     NO_SUBTITLES,
-    DailyQuotaReached,
     Gemini,
     ask_until_valid,
     load_records,
@@ -121,7 +122,7 @@ def normal(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip().casefold()
 
 
-def read_claims(source: Source, ask: Callable[[str], str]) -> Stored:
+def read_claims(source: Source, ask: Ask) -> Stored:
     """Keeps one label per occasion, and only when its quote is in the caption or the subtitles."""
     texts = [normal(source.caption), normal(source.subtitles) if source.has_subtitles else ""]
     labels, unsupported = {}, 0
@@ -132,13 +133,6 @@ def read_claims(source: Source, ask: Callable[[str], str]) -> Stored:
         else:
             unsupported += 1
     return Stored(asked=source.asked, labels=labels, unsupported=unsupported)
-
-
-def write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
 
 
 def load_answers(sources: list[Source], folder: Path) -> dict[str, Stored]:
@@ -256,23 +250,16 @@ def load_sources() -> list[Source]:
     return [Source(v.id, frozenset(names), v.caption, read_subtitles(v.id)) for v, names in dishes.items()]
 
 
-def run(sources: list[Source], folder: Path, connect: Callable[[], Callable[[str], str]]) -> str:
+def run(sources: list[Source], folder: Path, connect: Callable[[], Ask]) -> str:
     """`connect` is called only if a video still needs an answer."""
     answers = load_answers(sources, folder)
-    pending = [s for s in sources if s.has_text and s.video_id not in answers]
-    ask = connect() if pending else None
-    for n, source in enumerate(pending, 1):
-        try:
-            stored = read_claims(source, ask)
-        except DailyQuotaReached:
-            print("daily quota reached, run again tomorrow", flush=True)
-            break
-        except Exception as error:  # noqa: BLE001 - the video stays without an answer and the next run retries it
-            print(f"{n}/{len(pending)} {source.video_id} FAILED {type(error).__name__}: {error}", flush=True)
-            continue
-        write(folder / "answers" / f"{source.video_id}.json", stored.model_dump_json(indent=1))
-        answers[source.video_id] = stored
-        print(f"{n}/{len(pending)} {source.video_id} {len(stored.labels)}", flush=True)
+    pending = {
+        folder / "answers" / f"{s.video_id}.json": partial(read_claims, s)
+        for s in sources
+        if s.has_text and s.video_id not in answers
+    }
+    answer_pending(pending, connect)
+    answers = load_answers(sources, folder)
 
     review = folder / "review.toml"
     labels = join(sources, answers, read_review(review))
@@ -289,7 +276,7 @@ def main() -> None:
     parser.add_argument("--per-minute", type=int, default=12)
     args = parser.parse_args()
 
-    def connect() -> Callable[[str], str]:
+    def connect() -> Ask:
         gemini = Gemini(args.model, args.per_minute, "low")
         return lambda prompt: gemini.ask([prompt], Answer)
 
