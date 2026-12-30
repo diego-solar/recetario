@@ -9,11 +9,12 @@ import re
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from .collection import Video, load_collection
 from .ingredients import names_by_type
@@ -74,6 +75,10 @@ class DailyQuotaReached(Exception):
     pass
 
 
+class InvalidAnswer(Exception):
+    pass
+
+
 def read_subtitles(video_id: str, folder: Path = VIDEOS) -> str:
     """The original-language track when it is known, otherwise every track, without timestamps."""
     parts = []
@@ -92,26 +97,31 @@ def build_prompt(video: Video, subtitles: str) -> str:
     return PROMPT.format(names=names, caption=video.caption or "(vacía)", subtitles=subtitles)
 
 
-def extract_video(video: Video, ask: Callable[[str], str], model: str, subtitles: str) -> VideoRecord:
-    """Turns answers from `ask` into a record. An answer that does not validate is never kept."""
-    prompt = build_prompt(video, subtitles)
+def ask_until_valid[T](ask: Callable[[str], str], prompt: str, parse: Callable[[str], T]) -> T:
+    """An answer that does not validate is never kept. It goes back to the model with its errors."""
     problem = ""
     for _ in range(ATTEMPTS):
         answer = ask(prompt + problem)
         try:
-            extraction = Extraction.model_validate_json(answer)
+            return parse(answer)
         except ValidationError as error:
             details = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()[:8])
             problem = f"\n\nTu respuesta anterior no era válida. Corrige esto: {details}"
-            continue
-        return VideoRecord(
-            video_id=video.id,
-            model=model,
-            prompt_version=PROMPT_VERSION,
-            outcome=extraction.outcome,
-            extraction=extraction,
-        )
-    return failed(video, model, f"invalid response after {ATTEMPTS} attempts: {details}")
+    raise InvalidAnswer(f"invalid response after {ATTEMPTS} attempts: {details}")
+
+
+def extract_video(video: Video, ask: Callable[[str], str], model: str, subtitles: str) -> VideoRecord:
+    try:
+        extraction = ask_until_valid(ask, build_prompt(video, subtitles), Extraction.model_validate_json)
+    except InvalidAnswer as error:
+        return failed(video, model, str(error))
+    return VideoRecord(
+        video_id=video.id,
+        model=model,
+        prompt_version=PROMPT_VERSION,
+        outcome=extraction.outcome,
+        extraction=extraction,
+    )
 
 
 def failed(video: Video, model: str, reason: str) -> VideoRecord:
@@ -120,7 +130,7 @@ def failed(video: Video, model: str, reason: str) -> VideoRecord:
     )
 
 
-def save(record: VideoRecord, folder: Path = EXTRACTIONS) -> None:
+def save(record: VideoRecord, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     temporary = folder / f"{record.video_id}.tmp"
     temporary.write_text(record.model_dump_json(indent=1), encoding="utf-8")
@@ -162,7 +172,7 @@ class Gemini:
             raise RuntimeError(f"Gemini could not process the video: {file.state.name}")
         return file
 
-    def ask(self, file, prompt: str) -> str:
+    def ask(self, file, prompt: str, schema: type[BaseModel]) -> str:
         from google.genai import errors
 
         for attempt in range(8):
@@ -173,7 +183,7 @@ class Gemini:
                     contents=[file, prompt],
                     config={
                         "response_mime_type": "application/json",
-                        "response_json_schema": Extraction.model_json_schema(),
+                        "response_json_schema": schema.model_json_schema(),
                         "temperature": 0,
                         "media_resolution": self.resolution,
                     },
@@ -188,18 +198,22 @@ class Gemini:
                 time.sleep(int(delay[1]) + 1 if delay else min(60, 5 * 2**attempt))
         raise RuntimeError(f"{self.model} stayed unavailable")
 
+    @contextmanager
+    def showing(self, path: Path, schema: type[BaseModel]) -> Iterator[Callable[[str], str]]:
+        """Uploads a video, gives the function that asks about it, and deletes it at the end."""
+        file = self.upload(path)
+        try:
+            yield lambda prompt: self.ask(file, prompt, schema)
+        finally:
+            self.client.files.delete(name=file.name)
+
     def extract(self, video: Video, folder: Path = VIDEOS) -> VideoRecord:
         path = folder / f"{video.id}.mp4"
         if not path.exists():
             return failed(video, self.model, "the video could not be downloaded")
         try:
-            file = self.upload(path)
-            try:
-                return extract_video(
-                    video, lambda prompt: self.ask(file, prompt), self.model, read_subtitles(video.id, folder)
-                )
-            finally:
-                self.client.files.delete(name=file.name)
+            with self.showing(path, Extraction) as ask:
+                return extract_video(video, ask, self.model, read_subtitles(video.id, folder))
         except DailyQuotaReached:
             raise
         except Exception as error:  # noqa: BLE001 - any failure becomes the recorded outcome
@@ -214,6 +228,26 @@ def read_key() -> str:
         if name.strip() == "GEMINI_API_KEY":
             return value.strip().strip("\"'")
     raise SystemExit("GEMINI_API_KEY is missing")
+
+
+def run[T](work: Callable[[T], None], pending: list[T], workers: int) -> int:
+    """Works in parallel until everything is done (0) or the daily quota runs out (2)."""
+    stop = threading.Event()
+
+    def work_or_stop(item: T) -> None:
+        if stop.is_set():
+            return
+        try:
+            work(item)
+        except DailyQuotaReached:
+            stop.set()
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(work_or_stop, pending))
+    if stop.is_set():
+        print("daily quota reached, run again tomorrow", flush=True)
+        return 2
+    return 0
 
 
 def main() -> int:
@@ -237,26 +271,14 @@ def main() -> int:
             if (v.id not in stored or stored[v.id].outcome == "failed") and (VIDEOS / f"{v.id}.mp4").exists()
         ]
     gemini = Gemini(args.model, args.per_minute, args.resolution)
-    stop = threading.Event()
 
     def work(video: Video) -> None:
-        if stop.is_set():
-            return
-        try:
-            record = gemini.extract(video)
-        except DailyQuotaReached:
-            stop.set()
-            return
+        record = gemini.extract(video)
         save(record, args.out)
         count = len(record.extraction.recipes) if record.extraction else 0
         print(video.id, record.outcome, count, record.failure or "", flush=True)
 
-    with ThreadPoolExecutor(args.workers) as pool:
-        list(pool.map(work, pending))
-    if stop.is_set():
-        print("daily quota reached, run again tomorrow", flush=True)
-        return 2
-    return 0
+    return run(work, pending, args.workers)
 
 
 if __name__ == "__main__":
