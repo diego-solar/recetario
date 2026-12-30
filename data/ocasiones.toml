@@ -1,0 +1,15 @@
+# Occasions that a video may state, and the marks that decide whether they are worth a feature.
+# The marks were written before any real caption was read. Changing the list asks Gemini again.
+
+[marcas]
+platos_por_ocasion = 5    # an occasion with fewer dishes is not worth a filter
+ocasiones = 3             # how many occasions must reach that number
+etiquetas_correctas = 0.9 # share of the labels that a person accepts after reading the quote
+
+[ocasiones]
+fiestas = "Navidad, Año Nuevo, Fiestas Patrias, cumpleaños u otra celebración"
+invitados = "para recibir visitas o compartir con un grupo"
+asado = "para un asado o una parrillada"
+once = "para la once, la hora del té o la merienda"
+"después del trabajo" = "para un día de semana, al llegar cansado o con poco tiempo"
+"para llevar" = "para la colación, la lonchera o dejar listo para comer fuera de casa"
