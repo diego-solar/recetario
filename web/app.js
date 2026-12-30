@@ -16,6 +16,8 @@ const TYPE_ICONS = {
 };
 const PLURALS = { unidad: "unidades", pizca: "pizcas", "puñado": "puñados" };
 const NO_PLURAL = new Set(["g", "kg", "ml", "l", "oz", "lb", "cm"]);
+const NOTE_KINDS = { tecnica: "Técnica", razon: "Por qué", error: "Ojo", sustitucion: "Cambio", conservacion: "Conservación", dato: "Dato" };
+const STANDINGS = { aparece: "aparece en el video", recomendada: "recomendada", publicidad: "publicidad" };
 const FRACTIONS = [[0.25, "¼"], [0.33, "⅓"], [0.5, "½"], [0.67, "⅔"], [0.75, "¾"]];
 
 const $ = (selector) => document.querySelector(selector);
@@ -243,6 +245,8 @@ function recipe({ id, version }) {
       .join("")}</ul>
     ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
     ${current.steps.length ? `<h2 class="rule">Preparación</h2><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
+    ${current.notes.length ? `<h2 class="rule">Consejos del video</h2><ul class="tips">${current.notes.map((n) => `<li class="${esc(n.kind)}"><b>${esc(NOTE_KINDS[n.kind])}</b> ${esc(n.text)}</li>`).join("")}</ul>` : ""}
+    ${current.brands.length ? `<h2 class="rule">Marcas</h2><ul class="brands">${current.brands.map((b) => `<li class="${esc(b.standing)}"><b>${esc(b.name)}</b> ${esc(b.product)} · <span>${esc(STANDINGS[b.standing])}</span></li>`).join("")}</ul>` : ""}
     <a class="source" href="${esc(current.source.url)}" target="_blank" rel="noopener noreferrer">Ver el video de @${esc(current.source.creator)}</a>
     ${others.length ? `<h2 class="rule">Otras versiones</h2>${others.map(({ v, n }) => variation(base, v, link(n), n)).join("")}` : ""}
   </article>`;
