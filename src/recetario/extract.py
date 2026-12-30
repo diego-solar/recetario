@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 from .collection import Video, load_collection
 from .ingredients import names_by_type
 from .paths import EXTRACTIONS, ROOT, VIDEOS
-from .schema import Extraction, VideoRecord
+from .schema import Extraction, NotesRecord, VideoRecord
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 PROMPT_VERSION = 2
@@ -130,7 +130,7 @@ def failed(video: Video, model: str, reason: str) -> VideoRecord:
     )
 
 
-def save(record: VideoRecord, folder: Path) -> None:
+def save(record: VideoRecord | NotesRecord, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     temporary = folder / f"{record.video_id}.tmp"
     temporary.write_text(record.model_dump_json(indent=1), encoding="utf-8")

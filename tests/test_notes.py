@@ -1,0 +1,135 @@
+import json
+from contextlib import contextmanager
+from dataclasses import replace
+
+import pytest
+from factories import ingredient, recipe, record_of
+
+from recetario.collection import Video
+from recetario.extract import ATTEMPTS, DailyQuotaReached
+from recetario.notes import answer_all, build_questions, load_notes
+
+VIDEO = Video("1", "https://example.com/1", "cocinera", "", "Dos platos para la semana", 30)
+RICE = recipe("arroz", [ingredient("arroz")])
+CHICKEN = recipe("pollo asado", [ingredient("pollo")])
+
+
+def note(text, number=None, **changes):
+    return {
+        "recipe": number,
+        "kind": "razon",
+        "text": text,
+        "quote": f"palabras privadas sobre {text}",
+        "source": "speech",
+        "in_recipe": False,
+        **changes,
+    }
+
+
+def brand(name, number=None, standing="aparece"):
+    return {
+        "recipe": number,
+        "name": name,
+        "product": "arroz",
+        "standing": standing,
+        "quote": f"palabras privadas sobre {name}",
+        "source": "product_label",
+    }
+
+
+def answer(*notes, brands=()):
+    return json.dumps({"brands": list(brands), "notes": list(notes)})
+
+
+class FakeGemini:
+    """Gives the prepared answers in order and keeps the prompts that it receives."""
+
+    model = "fake"
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.prompts = []
+
+    @contextmanager
+    def showing(self, path, schema):
+        yield self.ask
+
+    def ask(self, prompt):
+        self.prompts.append(prompt)
+        given = self.answers.pop(0)
+        if isinstance(given, Exception):
+            raise given
+        return given
+
+
+def run(folder, gemini, videos=(VIDEO,), recipes=(RICE, CHICKEN), again=False):
+    records = {v.id: record_of(v.id, *recipes) for v in videos}
+    questions = build_questions(list(videos), records, folder)
+    return answer_all(questions, gemini, workers=1, again=again, folder=folder, videos=folder)
+
+
+def test_a_video_with_notes_is_not_asked_again(tmp_path):
+    first, second = FakeGemini(answer(note("el reposo"))), FakeGemini()
+    run(tmp_path, first)
+    run(tmp_path, second)
+    assert len(first.prompts) == 1
+    assert second.prompts == []
+    assert load_notes(tmp_path)["1"].answer.notes[0].text == "el reposo"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"videos": [replace(VIDEO, caption="Otra descripción")]},
+        {"recipes": [RICE, recipe("pollo asado", [ingredient("pollo")], steps=2)]},
+        {"again": True},
+    ],
+)
+def test_a_video_is_asked_again_when_its_question_changes_or_on_request(tmp_path, change):
+    run(tmp_path, FakeGemini(answer(note("la idea vieja"))))
+    run(tmp_path, FakeGemini(answer(note("la idea nueva"))), **change)
+    assert [n.text for n in load_notes(tmp_path)["1"].answer.notes] == ["la idea nueva"]
+
+
+def test_new_subtitles_ask_the_video_again(tmp_path):
+    run(tmp_path, FakeGemini(answer()))
+    (tmp_path / "1.es.vtt").write_text("WEBVTT\n\n00:00 --> 00:01\nDéjalo reposar", encoding="utf-8")
+    second = FakeGemini(answer())
+    run(tmp_path, second)
+    assert "Déjalo reposar" in second.prompts[0]
+
+
+@pytest.mark.parametrize("wrong", [note("el reposo", 3), note("el reposo", 0)])
+def test_a_note_about_a_recipe_that_does_not_exist_goes_back_to_the_model(tmp_path, wrong):
+    gemini = FakeGemini(answer(wrong), answer(note("el reposo", 2)))
+    run(tmp_path, gemini)
+    assert len(gemini.prompts) == 2
+    assert load_notes(tmp_path)["1"].answer.notes[0].recipe == 2
+
+
+def test_a_brand_of_a_recipe_that_does_not_exist_is_never_stored(tmp_path):
+    run(tmp_path, FakeGemini(*[answer(brands=[brand("Faro Viejo", 3)])] * ATTEMPTS))
+    assert load_notes(tmp_path) == {}
+
+
+def test_a_failed_video_is_reported_and_retried_in_the_next_run(tmp_path, capsys):
+    assert run(tmp_path, FakeGemini(RuntimeError("sin respuesta"))) == 0
+    assert "1 failed" in capsys.readouterr().out
+    assert load_notes(tmp_path) == {}
+    run(tmp_path, FakeGemini(answer()))
+    assert set(load_notes(tmp_path)) == {"1"}
+
+
+def test_the_daily_quota_stops_the_run_and_keeps_what_was_done(tmp_path):
+    videos = [replace(VIDEO, id=str(n)) for n in range(1, 4)]
+    gemini = FakeGemini(answer(), DailyQuotaReached("fake"))
+    assert run(tmp_path, gemini, videos) == 2
+    assert set(load_notes(tmp_path)) == {"1"}
+    assert run(tmp_path, FakeGemini(answer(), answer()), videos) == 0
+    assert set(load_notes(tmp_path)) == {"1", "2", "3"}
+
+
+def test_a_video_without_recipes_is_not_asked(tmp_path):
+    gemini = FakeGemini()
+    assert answer_all(build_questions([VIDEO], {}, tmp_path), gemini, 1, folder=tmp_path) == 0
+    assert gemini.prompts == []
