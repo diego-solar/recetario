@@ -13,7 +13,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from .collection import Video, load_collection
 from .ingredients import names_by_type
@@ -23,6 +23,7 @@ from .schema import Extraction, VideoRecord
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 PROMPT_VERSION = 2
 ATTEMPTS = 3
+NO_SUBTITLES = "(no hay)"
 
 PROMPT = """\
 Eres un editor de recetas. Mira el video completo, escucha el audio y lee el texto en pantalla, la descripción y
@@ -84,7 +85,7 @@ def read_subtitles(video_id: str, folder: Path = VIDEOS) -> str:
             if line.strip() and "-->" not in line and line.strip() != "WEBVTT"
         ]
         parts.append(f"[{path.suffixes[-2].lstrip('.')}] " + " ".join(lines))
-    return "\n".join(parts) or "(no hay)"
+    return "\n".join(parts) or NO_SUBTITLES
 
 
 def build_prompt(video: Video, subtitles: str) -> str:
@@ -92,26 +93,36 @@ def build_prompt(video: Video, subtitles: str) -> str:
     return PROMPT.format(names=names, caption=video.caption or "(vacía)", subtitles=subtitles)
 
 
-def extract_video(video: Video, ask: Callable[[str], str], model: str, subtitles: str) -> VideoRecord:
-    """Turns answers from `ask` into a record. An answer that does not validate is never kept."""
-    prompt = build_prompt(video, subtitles)
+class InvalidAnswer(Exception):
+    pass
+
+
+def ask_until_valid[T: BaseModel](ask: Callable[[str], str], prompt: str, schema: type[T]) -> T:
+    """Sends an answer that does not validate back to the model with its errors."""
     problem = ""
     for _ in range(ATTEMPTS):
         answer = ask(prompt + problem)
         try:
-            extraction = Extraction.model_validate_json(answer)
+            return schema.model_validate_json(answer)
         except ValidationError as error:
             details = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()[:8])
             problem = f"\n\nTu respuesta anterior no era válida. Corrige esto: {details}"
-            continue
-        return VideoRecord(
-            video_id=video.id,
-            model=model,
-            prompt_version=PROMPT_VERSION,
-            outcome=extraction.outcome,
-            extraction=extraction,
-        )
-    return failed(video, model, f"invalid response after {ATTEMPTS} attempts: {details}")
+    raise InvalidAnswer(f"invalid response after {ATTEMPTS} attempts: {details}")
+
+
+def extract_video(video: Video, ask: Callable[[str], str], model: str, subtitles: str) -> VideoRecord:
+    """Turns answers from `ask` into a record. An answer that does not validate is never kept."""
+    try:
+        extraction = ask_until_valid(ask, build_prompt(video, subtitles), Extraction)
+    except InvalidAnswer as error:
+        return failed(video, model, str(error))
+    return VideoRecord(
+        video_id=video.id,
+        model=model,
+        prompt_version=PROMPT_VERSION,
+        outcome=extraction.outcome,
+        extraction=extraction,
+    )
 
 
 def failed(video: Video, model: str, reason: str) -> VideoRecord:
@@ -162,7 +173,7 @@ class Gemini:
             raise RuntimeError(f"Gemini could not process the video: {file.state.name}")
         return file
 
-    def ask(self, file, prompt: str) -> str:
+    def ask(self, contents: list, schema: type[BaseModel]) -> str:
         from google.genai import errors
 
         for attempt in range(8):
@@ -170,10 +181,10 @@ class Gemini:
             try:
                 response = self.client.models.generate_content(
                     model=self.model,
-                    contents=[file, prompt],
+                    contents=contents,
                     config={
                         "response_mime_type": "application/json",
-                        "response_json_schema": Extraction.model_json_schema(),
+                        "response_json_schema": schema.model_json_schema(),
                         "temperature": 0,
                         "media_resolution": self.resolution,
                     },
@@ -196,7 +207,10 @@ class Gemini:
             file = self.upload(path)
             try:
                 return extract_video(
-                    video, lambda prompt: self.ask(file, prompt), self.model, read_subtitles(video.id, folder)
+                    video,
+                    lambda prompt: self.ask([file, prompt], Extraction),
+                    self.model,
+                    read_subtitles(video.id, folder),
                 )
             finally:
                 self.client.files.delete(name=file.name)
