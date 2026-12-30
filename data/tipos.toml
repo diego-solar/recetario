@@ -1,0 +1,34 @@
+# Dish types that a dish may have, and the marks that decide whether tagging them works.
+# Written before any real recipe was tagged. A dish can have several types or none.
+# The types that the app already filters by, such as "salsa" or "postre", would be easy wins, so they are left out.
+
+[marcas]
+tarjetas = 60               # yes or no questions for a person
+tarjetas_distintas = 24     # of them, tags that only one of the two passes gave
+tarjetas_falsas = 10        # of them, tags that neither pass gave
+aceptadas = 0.8             # share of the tags of a pass that the person accepts
+cobertura = 0.8             # share of the dishes that get at least one tag
+falsas_aceptadas = 0.3      # above this, the person accepts nearly anything and the cards prove nothing
+mejora = 0.1                # tags that the video fixes, minus those that it spoils, per dish
+significancia = 0.05        # one-sided sign test on the tags that only one pass gave
+
+[platos]
+clases = ["plato", "sopa", "acompañamiento"]
+
+[tipos]
+arroz = "el arroz es la base del plato"
+pasta = "pasta italiana o parecida"
+fideos = "fideos asiáticos, secos o en caldo"
+guiso = "guiso, estofado o curry con salsa"
+"hamburguesa o sándwich" = "relleno entre panes, también completos"
+"tacos y tortillas" = "tacos, burritos, quesadillas y otros con tortilla"
+"masa rellena" = "gyoza, empanadas, wantán y otras masas cerradas"
+"pizza y masas horneadas" = "pizza, tartas saladas y otras masas al horno"
+brocheta = "comida ensartada en un palito"
+frito = "frito en abundante aceite o empanizado"
+ensalada = "ensalada fría o tibia"
+"carne roja" = "vacuno, cerdo o cordero como protagonista"
+pollo = "pollo u otra ave como protagonista"
+"pescado y mariscos" = "pescado o mariscos como protagonistas"
+huevo = "el huevo es el protagonista"
+verduras = "las verduras son las protagonistas"
