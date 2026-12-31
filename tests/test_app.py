@@ -169,6 +169,7 @@ def place_in_history(page):
 def test_a_recipe_is_cooked_one_step_at_a_time(page):
     page.goto("/#/recetas")
     page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    expect(page.locator(".steps li")).to_have_count(5)
     all_steps = page.locator(".steps li").all_inner_texts()
     recipe = place_in_history(page)
     page.get_by_role("link", name="Cocinar paso a paso").tap()
@@ -203,7 +204,9 @@ def test_the_step_survives_a_reload_and_the_phone_goes_back_to_the_recipe(page):
     page.goto("/#/recetas/arroz-del-faro")
     page.get_by_role("link", name="Cocinar paso a paso").tap()
     page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
     page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
     page.reload()
     expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
     page.go_back()
