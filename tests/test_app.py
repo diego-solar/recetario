@@ -348,6 +348,37 @@ def test_the_list_keeps_the_amount_of_each_dish_once(page):
     expect(to_buy(page, "ajo")).to_contain_text("3 dientes · Arroz del faro")
 
 
+def test_a_dish_adds_its_amount_of_an_ingredient_already_on_the_list(page):
+    pick(page, "verduras", "cebollín")
+    pick(page, "salsas", "salsa de soya", "mirin")
+    pick(page, "dulces", "azúcar")
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "brocheta-de-la-feria")
+    page.goto("/#/compras")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Arroz del faro")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Brochetas de la feria")
+
+
+def test_two_versions_of_a_dish_keep_their_own_amounts(page):
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "arroz-del-faro/2")
+    page.goto("/#/compras")
+    expect(to_buy(page, "caldo de pollo").locator("small")).to_have_text(
+        ["4 tazas · Arroz del faro", "sin cantidad · Arroz del faro, variación 2"]
+    )
+
+
+def test_the_number_to_buy_follows_the_selection(page):
+    add_missing(page, "arroz-del-faro")
+    number = page.locator("#to-buy")
+    left = int(number.inner_text())
+    page.goto("/#/")
+    pick(page, "verduras", "ajo")
+    expect(number).to_have_text(str(left - 1))
+    page.get_by_role("button", name="Vaciar").tap()
+    expect(number).to_have_text(str(left))
+
+
 def test_the_list_can_be_emptied(page):
     add_missing(page, "arroz-del-faro")
     page.goto("/#/compras")
