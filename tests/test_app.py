@@ -213,6 +213,36 @@ def test_the_step_survives_a_reload_and_the_phone_goes_back_to_the_recipe(page):
     expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
 
 
+def test_leaving_after_a_reload_adds_nothing_to_the_history(page):
+    page.goto("/#/recetas")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
+    page.reload()
+    page.locator(".cooking .back").tap()
+    expect(page.locator(".card")).to_be_visible()
+    page.evaluate("history.back()")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
+def test_a_second_tap_on_the_last_button_stays_on_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    for n in range(2, 6):
+        page.get_by_role("link", name="Siguiente").tap()
+        expect(page.get_by_role("heading", level=1)).to_contain_text(f"Paso {n}")
+    box = page.get_by_role("link", name="Terminar").bounding_box()
+    middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.touchscreen.tap(*middle)
+    expect(page.locator(".card")).to_be_visible()
+    page.touchscreen.tap(*middle)
+    page.wait_for_timeout(600)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    page.locator("nav").get_by_role("link", name="Recetario").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
 def test_a_step_that_does_not_exist_shows_the_recipe(page):
     page.goto("/#/recetas/arroz-del-faro/0/99")
     expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
