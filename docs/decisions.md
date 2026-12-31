@@ -80,7 +80,7 @@ This misses a step such as "mezcla todo", and it can pick the wrong one of two s
 
 A tick in the shopping list adds the ingredient to the ones you have, so the suggestions and the recipes know about it at once. The list stores no "bought" mark of its own that could disagree with the selection. The cost is that emptying the selection turns what you bought back into something to buy, until you remove it from the list.
 
-Amounts are shown for each dish and never added up. "3 dientes" and "sin cantidad" have no honest sum.
+Amounts are shown for each version of a dish and never added up. "3 dientes" and "sin cantidad" have no honest sum.
 
 ## Privacy and security
 

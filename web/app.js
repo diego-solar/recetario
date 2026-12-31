@@ -40,8 +40,8 @@ const types = data.types
   .filter((t) => t.ingredients.length);
 
 const held = new Set(load("held").filter((name) => icons.has(name)));
-/** Ingredient → dish → the amount it asks for. What is already bought is not kept here: it is what `held` has. */
-const shopping = new Map(load("shopping").filter(([name]) => icons.has(name)).map(([name, dishes]) => [name, new Map(dishes)]));
+/** Ingredient → version of a dish → the amount it asks for. What is already bought is not kept here: it is what `held` has. */
+const shopping = new Map(load("shopping").filter(([name]) => icons.has(name)).map(([name, amounts]) => [name, new Map(amounts)]));
 const ui = { type: types[0].name, query: "", last: null, dishQuery: "", kind: null };
 
 function load(key) {
@@ -54,10 +54,16 @@ function load(key) {
 function save() {
   try {
     localStorage.setItem("held", JSON.stringify([...held]));
-    localStorage.setItem("shopping", JSON.stringify([...shopping].map(([name, dishes]) => [name, [...dishes]])));
+    localStorage.setItem("shopping", JSON.stringify([...shopping].map(([name, amounts]) => [name, [...amounts]])));
   } catch {
     // Private browsing: the selection and the list last until the page closes.
   }
+}
+
+/** After every change of the selection or the list, because the number to buy depends on both. */
+function update() {
+  save();
+  drawToBuy();
 }
 
 // Pantry
@@ -108,7 +114,7 @@ function drawTray() {
 function toggle(name) {
   held.has(name) ? held.delete(name) : held.add(name);
   ui.last = name;
-  save();
+  update();
   const slot = view.querySelector(`.slot[data-ingredient="${CSS.escape(name)}"]`);
   slot?.setAttribute("aria-pressed", held.has(name));
   const tab = types.find((t) => t.ingredients.some((i) => i.name === name));
@@ -270,7 +276,7 @@ function recipe({ section, id, version }) {
     ${current.incomplete ? '<p class="warning">El video deja la receta completa en otro sitio. Aquí está solo lo que muestra.</p>' : ""}
     <h2 class="rule">Ingredientes</h2>
     <ul class="ingredients">${ingredientRows(current.ingredients, (name) => covered?.tags.get(name) ?? "", adds)}</ul>
-    <div class="shop">${shopAction(current)}</div>
+    <div class="shop">${shopAction(dish, version)}</div>
     ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
     ${current.steps.length ? `<h2 class="rule">Preparación</h2>
       <a class="action" href="${cookLink(section, id, version, 1)}">Cocinar paso a paso</a><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
@@ -291,12 +297,13 @@ function variation(base, v, href, n) {
 // Shopping list
 
 const lacking = (version) => scoreVersion(version, held, staples, credits).missing;
+const versionName = (dish, version) => (version ? `${dish.name}, variación ${version}` : dish.name);
 const toBuy = () => [...shopping.keys()].filter((name) => !held.has(name)).length;
 
-function shopAction(version) {
-  const missing = lacking(version);
+function shopAction(dish, version) {
+  const missing = lacking(dish.versions[version]);
   if (!missing.length) return "";
-  if (missing.every((name) => shopping.has(name))) return '<a class="action" href="#/compras">Ver la lista de compras</a>';
+  if (missing.every((name) => shopping.get(name)?.has(versionName(dish, version)))) return '<a class="action" href="#/compras">Ver la lista de compras</a>';
   return `<button class="action" data-shop>Agregar ${count(missing.length, "ingrediente", "ingredientes")} a las compras</button>`;
 }
 
@@ -305,11 +312,10 @@ function addToShopping({ id, version }) {
   const missing = lacking(chosen);
   for (const name of missing) {
     const amounts = chosen.ingredients.filter((i) => i.name === name && !i.optional).map(amountText);
-    shopping.set(name, (shopping.get(name) ?? new Map()).set(dish.name, [...new Set(amounts)].join(" + ")));
+    shopping.set(name, (shopping.get(name) ?? new Map()).set(versionName(dish, version), [...new Set(amounts)].join(" + ")));
   }
-  save();
-  drawToBuy();
-  view.querySelector(".shop").innerHTML = shopAction(chosen);
+  update();
+  view.querySelector(".shop").innerHTML = shopAction(dish, version);
   view.querySelector(".shop a").focus({ preventScroll: true });
   status.textContent = `${count(missing.length, "ingrediente agregado", "ingredientes agregados")} a las compras.`;
 }
@@ -329,16 +335,14 @@ function shoppingRow({ name, icon: drawing }) {
 
 function buy(name, button) {
   held.has(name) ? held.delete(name) : held.add(name);
-  save();
   button.setAttribute("aria-pressed", held.has(name));
-  drawToBuy();
+  update();
 }
 
 function removeFromShopping(names) {
   for (const name of names) shopping.delete(name);
-  save();
   shoppingList();
-  drawToBuy();
+  update();
   view.focus({ preventScroll: true });
 }
 
@@ -462,7 +466,7 @@ document.addEventListener("click", (event) => {
   else if (button.matches(".clear")) {
     held.clear();
     ui.last = null;
-    save();
+    update();
     drawGrid();
     drawTray();
   }
