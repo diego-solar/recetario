@@ -151,6 +151,106 @@ def test_a_recipe_marks_nothing_as_missing_without_a_selection(page):
     expect(page.locator(".facts")).not_to_contain_text("Tienes")
 
 
+FAKE_SCREEN_LOCK = """
+window.locks = [];
+Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+  const lock = { released: false, release: async () => { lock.released = true; } };
+  locks.push(lock);
+  return lock;
+} } });
+"""
+HELD_LOCKS = "locks.filter((lock) => !lock.released).length"
+
+
+def test_a_recipe_is_cooked_one_step_at_a_time(page):
+    page.goto("/#/recetas")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    all_steps = page.locator(".steps li").all_inner_texts()
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+
+    named = page.locator(".cooking > .ingredients li")
+    for n, step in enumerate(all_steps, 1):
+        expect(page.get_by_role("heading", level=1)).to_have_text(f"Paso {n} de {len(all_steps)}")
+        expect(page.locator(".step")).to_have_text(step)
+        expect(page.get_by_role("link", name="Recetario")).to_be_hidden()
+        assert fits(page)
+        if n == 3:
+            assert [row.locator("b").inner_text() for row in named.all()] == ["arroz", "caldo de pollo"]
+            expect(named.last).to_contain_text("4 tazas")
+        page.get_by_role("link", name="Siguiente" if n < len(all_steps) else "Terminar").tap()
+
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    page.go_back()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
+def test_every_ingredient_is_one_tap_away_while_cooking(page):
+    page.goto("/#/recetas/arroz-del-faro/0/1")
+    perejil = page.locator("details li", has_text="perejil")
+    expect(perejil).to_be_hidden()
+    page.get_by_text("Todos los ingredientes").tap()
+    expect(perejil).to_be_visible()
+
+
+def test_the_step_survives_a_reload_and_the_phone_goes_back_to_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    page.reload()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
+    page.go_back()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+
+
+def test_a_step_that_does_not_exist_shows_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro/0/99")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    expect(page.get_by_role("link", name="Recetario", exact=True)).to_be_visible()
+
+
+def test_the_screen_stays_on_only_while_cooking(browser, site):
+    context = browser.new_context(**browser.phone, reduced_motion="reduce", base_url=site)
+    page = context.new_page()
+    page.add_init_script(FAKE_SCREEN_LOCK)
+    page.goto("/#/recetas/arroz-del-faro")
+    expect(page.locator(".card")).to_be_visible()
+    assert page.evaluate(HELD_LOCKS) == 0
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.wait_for_function(f"{HELD_LOCKS} === 1")
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
+    assert page.evaluate(HELD_LOCKS) == 1
+
+    # A phone releases the lock when another app comes to the front.
+    page.evaluate("locks.at(-1).released = true; document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(f"{HELD_LOCKS} === 1")
+
+    page.locator(".back").tap()
+    expect(page.locator(".card")).to_be_visible()
+    page.wait_for_function(f"{HELD_LOCKS} === 0")
+    context.close()
+
+
+@pytest.mark.parametrize(
+    ("step", "ingredients", "expected"),
+    [
+        ("Dora el pollo", [("muslo de pollo", True), ("caldo de pollo", False)], ["muslo de pollo"]),
+        ("Vierte el caldo", [("muslo de pollo", True), ("caldo de pollo", False)], ["caldo de pollo"]),
+        ("Usa aceite de sésamo", [("aceite", False), ("aceite de sésamo", False)], ["aceite de sésamo"]),
+        ("Exprime los limones y pela las nueces", [("limón", False), ("nuez", False)], ["limón", "nuez"]),
+        ("Agrega la salsa", [("sal", False)], []),
+        ("Agrega pimienta molida", [("carne molida de vacuno", True), ("pimienta", False)], ["pimienta"]),
+    ],
+)
+def test_a_step_names_its_ingredients(page, step, ingredients, expected):
+    found = page.evaluate(
+        "async ([step, list]) => (await import('./matching.js')).mentioned(step, list)",
+        [step, [{"name": name, "main": main} for name, main in ingredients]],
+    )
+    assert found == expected
+
+
 def test_the_selection_survives_a_reload(page):
     pick(page, "verduras", "tomate")
     page.reload()
