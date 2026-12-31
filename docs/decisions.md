@@ -70,6 +70,12 @@ Each pair of screens is one layout. The first shows 20 ingredients per screen, t
 
 A cook with wet hands should not have to tap to tell a shallot from an onion, so each slot shows the name under the drawing.
 
+### Cook mode finds the ingredients of a step by their names
+
+The extraction does not say which ingredients each step uses. Asking for it would mean sending every video again. [`matching.js`](../web/matching.js) compares the words of the step with the names in the recipe instead, so "el caldo" finds "caldo de pollo".
+
+This misses a step such as "mezcla todo", and it can pick the wrong one of two similar names. The screen therefore says "nombrados en este paso", and the full list is always one tap away.
+
 ## Privacy and security
 
 ### Two sites from one build

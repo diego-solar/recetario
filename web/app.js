@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { difference, scoreVersion, substituteIndex, suggest } from "./matching.js";
+import { difference, mentioned, scoreVersion, substituteIndex, suggest } from "./matching.js";
 
 const TYPE_ICONS = {
   "verduras": ["root", "#ea7f24", "#5a9e3a"],
@@ -208,18 +208,31 @@ function decimal(value) {
   return value.toLocaleString("es-CL", { maximumFractionDigits: 2 });
 }
 
+/** One row per ingredient. `extra` gives the lines that a page adds under a name, and `added` the names to highlight. */
+function ingredientRows(ingredients, extra = () => "", added = []) {
+  return ingredients
+    .map((i) => {
+      const detail = [amount(i) || "sin cantidad", i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
+      const isNew = added.includes(i.name);
+      return `<li${isNew ? ' class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${isNew ? '<small class="tag">se agrega</small>' : ""}${extra(i.name)}</div></li>`;
+    })
+    .join("");
+}
+
 const listed = (names) => names.map(esc).join(", ");
 
 /** What the selection covers of a version. Null when nothing is selected, because everything would be missing. */
 function coverage(version) {
   if (!held.size) return null;
   const { have, swaps, missing } = scoreVersion(version, held, staples, credits);
+  const swapped = new Map(swaps.map((s) => [s.wanted, `<small><span class="swap">Cambio:</span> ${esc(s.have)}</small>`]));
   return {
     owned: have.length + swaps.length,
     total: have.length + swaps.length + missing.length,
+    swaps: swapped,
     tags: new Map([
       ...have.map((name) => [name, '<small class="swap">Tienes</small>']),
-      ...swaps.map((s) => [s.wanted, `<small><span class="swap">Cambio:</span> ${esc(s.have)}</small>`]),
+      ...swapped,
       ...missing.map((name) => [name, '<small class="lack">Falta</small>']),
     ]),
   };
@@ -251,15 +264,10 @@ function recipe({ section, id, version }) {
     ${dish.versions.length > 1 ? `<div class="versions" role="group" aria-label="Versiones">${dish.versions.map((_, n) => `<a href="${link(n)}" ${n === version ? 'aria-current="true"' : ""}>${n ? `Variación ${n}` : "Base"}</a>`).join("")}</div>` : ""}
     ${current.incomplete ? '<p class="warning">El video deja la receta completa en otro sitio. Aquí está solo lo que muestra.</p>' : ""}
     <h2 class="rule">Ingredientes</h2>
-    <ul class="ingredients">${current.ingredients
-      .map((i) => {
-        const detail = [amount(i) || "sin cantidad", i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
-        const added = version && adds.includes(i.name);
-        return `<li ${added ? 'class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${added ? '<small class="tag">se agrega</small>' : ""}${covered?.tags.get(i.name) ?? ""}</div></li>`;
-      })
-      .join("")}</ul>
+    <ul class="ingredients">${ingredientRows(current.ingredients, (name) => covered?.tags.get(name) ?? "", adds)}</ul>
     ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
-    ${current.steps.length ? `<h2 class="rule">Preparación</h2><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
+    ${current.steps.length ? `<h2 class="rule">Preparación</h2>
+      <a class="action" href="${cookLink(section, id, version, 1)}">Cocinar paso a paso</a><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
     <a class="source" href="${esc(current.source.url)}" target="_blank" rel="noopener noreferrer">Ver el video de @${esc(current.source.creator)}</a>
     ${others.length ? `<h2 class="rule">Otras versiones</h2>${others.map(({ v, n }) => variation(base, v, link(n), n)).join("")}` : ""}
   </article>`;
@@ -274,35 +282,98 @@ function variation(base, v, href, n) {
     <div class="actions"><a href="${href}">Ver esta versión</a><a href="${esc(v.source.url)}" target="_blank" rel="noopener noreferrer">Video de @${esc(v.source.creator)}</a></div></section>`;
 }
 
+// Cook mode: one step at a time, with the screen on
+
+const cookLink = (section, id, version, step) => `#/${section}/${id}/${version}/${step}`;
+
+function steps({ section, id, version, step }) {
+  const current = dishesById.get(id)?.versions[version];
+  const text = current?.steps[step - 1];
+  if (!text) return recipe({ section, id, version });
+  const names = mentioned(text, current.ingredients);
+  const swaps = coverage(current)?.swaps ?? new Map();
+  const rows = (ingredients) => ingredientRows(ingredients, (name) => swaps.get(name) ?? "");
+  const last = step === current.steps.length;
+  const leave = `#/${section}/${id}${version ? `/${version}` : ""}`;
+  view.innerHTML = `${banner()}<div class="cooking">
+    <a class="back" href="${leave}" data-replace>‹&nbsp; ${esc(current.title)}</a>
+    <h1>Paso ${step} de ${current.steps.length}</h1>
+    <p class="step">${esc(text)}</p>
+    ${names.length ? `<h2>Nombrados en este paso</h2><ul class="ingredients">${rows(current.ingredients.filter((i) => names.includes(i.name)))}</ul>` : ""}
+    <details><summary>Todos los ingredientes</summary><ul class="ingredients">${rows(current.ingredients)}</ul></details>
+  </div>
+  <div class="stepper">
+    ${step > 1 ? `<a href="${cookLink(section, id, version, step - 1)}" data-replace>Anterior</a>` : ""}
+    <a class="next" href="${last ? leave : cookLink(section, id, version, step + 1)}" data-replace ${last ? "data-finish" : ""}>${last ? "Terminar" : "Siguiente"}</a>
+  </div>`;
+}
+
+let cooking = false, screenLock = null;
+
+/** The browser drops the lock when the app is hidden, and refuses it with a low battery. Cooking goes on without it. */
+async function keepScreenOn() {
+  if (!cooking || document.hidden || (screenLock && !screenLock.released)) return;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (cooking && (!screenLock || screenLock.released)) screenLock = lock;
+    else lock.release();
+  } catch {
+    screenLock = null;
+  }
+}
+
+function setCooking(on) {
+  cooking = on;
+  if (on) return keepScreenOn();
+  screenLock?.release();
+  screenLock = null;
+}
+document.addEventListener("visibilitychange", keepScreenOn);
+
 // Navigation
 
 function route() {
-  const [, section, id, version] = location.hash.split("/");
+  const [, section, id, version, step] = location.hash.split("/");
   const page = { cocinar: "suggestions", recetas: "cookbook" }[section];
-  if (page && id) return { page: "recipe", section, id: decodeURIComponent(id), version: Number(version ?? 0) };
+  if (page && id) return { page: step ? "steps" : "recipe", section, id: decodeURIComponent(id), version: Number(version ?? 0), step: Number(step) };
   return { page: page ?? "pantry", section };
 }
 
 const banner = () => (data.demo ? '<p class="demo">Demo con recetas inventadas</p>' : "");
-const PAGES = { pantry, suggestions, cookbook, recipe };
+const PAGES = { pantry, suggestions, cookbook, recipe, steps };
 const scrolls = new Map();
-let shownHash = null;
+const DOUBLE_TAP_MS = 500;
+let shownHash = null, finishedAt = -Infinity;
 
 function render() {
   if (shownHash !== null) scrolls.set(shownHash, scrollY);
   const current = route();
   PAGES[current.page](current);
+  setCooking(Boolean(view.querySelector(".stepper")));
+  if (cooking && shownHash === view.querySelector(".back").hash) history.replaceState({ recipe: shownHash }, "");
   drawTray();
   for (const link of document.querySelectorAll("nav a")) {
     const active = link.hash === (current.section === "recetas" ? "#/recetas" : "#/");
     active ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
-  scrollTo(0, current.page === "recipe" ? 0 : (scrolls.get(location.hash) ?? 0));
+  scrollTo(0, ["recipe", "steps"].includes(current.page) ? 0 : (scrolls.get(location.hash) ?? 0));
   if (shownHash !== null) view.focus({ preventScroll: true });
   shownHash = location.hash;
 }
 
 document.addEventListener("click", (event) => {
+  if (event.timeStamp - finishedAt < DOUBLE_TAP_MS) return event.preventDefault();
+  const link = event.target.closest("a[data-replace]");
+  if (link) {
+    // Cook mode is one entry of the history, so the back button of the phone leaves it at once. The entry keeps
+    // the recipe that opened it, also after a reload, and leaving goes back to that recipe.
+    event.preventDefault();
+    if ("finish" in link.dataset) finishedAt = event.timeStamp;
+    if (link.hash === history.state?.recipe) return history.back();
+    history.replaceState(history.state, "", link.href);
+    render();
+    return;
+  }
   const button = event.target.closest("button");
   if (!button) return;
   if (button.dataset.ingredient) toggle(button.dataset.ingredient);

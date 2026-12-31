@@ -21,7 +21,7 @@ A phone cookbook in Chilean Spanish, extracted from 156 cooking videos with a mu
 
 Saved cooking videos are hard to cook from. You cannot search them by what is in the fridge, and five videos of the same dish stay five videos.
 
-Recetario reads each video once and stores its recipes as structured data. You tap the ingredients you have, and the app says which dishes you can cook, what is missing, and what can be swapped. Several videos of the same dish become one dish with variations, and each version links to the video that teaches it.
+Recetario reads each video once and stores its recipes as structured data. You tap the ingredients you have, and the app says which dishes you can cook, what is missing, and what can be swapped. Several videos of the same dish become one dish with variations, and each version links to the video that teaches it. Cook mode shows one step at a time, with its ingredients and with the screen kept on.
 
 ## Screens
 
@@ -71,7 +71,7 @@ In the browser, [`web/matching.js`](web/matching.js) scores each dish by the mai
 | Validation | Pydantic 2 | One schema is both the JSON schema sent to the model and the check on its answer |
 | Download | yt-dlp | It reads a whole collection without a login |
 | Data | TOML and one JSON file | 180 recipes take 381 KB, so there is no database to run |
-| App | Plain JavaScript, HTML, and CSS | Four screens need no framework and no build step |
+| App | Plain JavaScript, HTML, and CSS | Five screens need no framework and no build step |
 | Hosting | Cloudflare Workers and Access | Static files and a login for one user, both on the free plan |
 | Tests | pytest and Playwright | The app and the login check run in a real Chromium |
 | CI | GitHub Actions and Ruff | Every push also scans the whole git history for private content |
