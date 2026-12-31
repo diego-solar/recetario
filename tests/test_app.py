@@ -291,6 +291,112 @@ def test_a_step_names_its_ingredients(page, step, ingredients, expected):
     assert found == expected
 
 
+def add_missing(page, dish):
+    page.goto(f"/#/recetas/{dish}")
+    page.get_by_role("button", name="a las compras").tap()
+    expect(page.get_by_role("link", name="Ver la lista de compras")).to_be_visible()
+
+
+def to_buy(page, name):
+    return page.locator(".shopping li", has=page.get_by_text(name, exact=True))
+
+
+def test_what_a_recipe_lacks_goes_to_the_shopping_list(page):
+    pick(page, "carnes", "pechuga de pollo")
+    pick(page, "granos", "arroz")
+    add_missing(page, "arroz-del-faro")
+    page.get_by_role("link", name="Ver la lista de compras").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Compras")
+    expect(to_buy(page, "caldo de pollo")).to_contain_text("4 tazas · Arroz del faro")
+    names = page.locator(".shopping b").all_inner_texts()
+    assert sorted(names) == ["ajo", "caldo de pollo", "cebolla", "limón", "zanahoria"]
+    groups = page.locator(".group").all_inner_texts()
+    assert len(groups) == len(set(groups)) > 1
+    expect(page.get_by_role("link", name="Compras 5")).to_have_attribute("aria-current", "page")
+    assert fits(page)
+
+
+def test_what_is_bought_becomes_an_ingredient_you_have(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    left = int(page.locator("#to-buy").inner_text())
+    arroz = to_buy(page, "arroz").locator(".buy")
+    arroz.tap()
+    expect(arroz).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#to-buy")).to_have_text(str(left - 1))
+    page.reload()
+    expect(arroz).to_have_attribute("aria-pressed", "true")
+
+    page.goto("/#/recetas/arroz-del-faro")
+    row = page.locator(".ingredients li", has=page.get_by_text("arroz", exact=True))
+    expect(row).to_contain_text("Tienes")
+
+    page.goto("/#/compras")
+    arroz.tap()
+    expect(arroz).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#to-buy")).to_have_text(str(left))
+
+
+def test_the_list_keeps_the_amount_of_each_dish_once(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    page.get_by_role("button", name="Quitar ajo de la lista").tap()
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "guiso-de-la-cabana")
+    page.goto("/#/compras")
+    expect(to_buy(page, "ajo").locator("small")).to_have_count(2)
+    expect(to_buy(page, "ajo")).to_contain_text("3 dientes · Arroz del faro")
+
+
+def test_a_dish_adds_its_amount_of_an_ingredient_already_on_the_list(page):
+    pick(page, "verduras", "cebollín")
+    pick(page, "salsas", "salsa de soya", "mirin")
+    pick(page, "dulces", "azúcar")
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "brocheta-de-la-feria")
+    page.goto("/#/compras")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Arroz del faro")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Brochetas de la feria")
+
+
+def test_two_versions_of_a_dish_keep_their_own_amounts(page):
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "arroz-del-faro/2")
+    page.goto("/#/compras")
+    expect(to_buy(page, "caldo de pollo").locator("small")).to_have_text(
+        ["4 tazas · Arroz del faro", "sin cantidad · Arroz del faro, variación 2"]
+    )
+
+
+def test_the_number_to_buy_follows_the_selection(page):
+    add_missing(page, "arroz-del-faro")
+    number = page.locator("#to-buy")
+    left = int(number.inner_text())
+    page.goto("/#/")
+    pick(page, "verduras", "ajo")
+    expect(number).to_have_text(str(left - 1))
+    page.get_by_role("button", name="Vaciar").tap()
+    expect(number).to_have_text(str(left))
+
+
+def test_the_list_can_be_emptied(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    remove_bought = page.get_by_role("button", name="Quitar lo comprado")
+    expect(remove_bought).to_be_hidden()
+    page.get_by_role("button", name="Quitar limón de la lista").tap()
+    expect(to_buy(page, "limón")).to_have_count(0)
+    top = page.locator(".buy").first.bounding_box()
+    page.locator(".buy").first.tap()
+    expect(remove_bought).to_be_visible()
+    assert page.locator(".buy").first.bounding_box() == top
+    for item in page.locator('.buy[aria-pressed="false"]').all()[::-1]:
+        item.tap()
+    remove_bought.tap()
+    expect(page.locator(".empty")).to_contain_text("No hay nada que comprar")
+    expect(page.get_by_role("link", name="Compras", exact=True)).to_be_visible()
+
+
 def test_the_selection_survives_a_reload(page):
     pick(page, "verduras", "tomate")
     page.reload()
