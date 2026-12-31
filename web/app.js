@@ -39,12 +39,14 @@ const types = data.types
   .map((t) => ({ name: t.name, ingredients: t.ingredients.filter((i) => !staples.has(i.name)).sort((a, b) => uses.get(b.name) - uses.get(a.name)) }))
   .filter((t) => t.ingredients.length);
 
-const held = new Set(load().filter((name) => icons.has(name)));
+const held = new Set(load("held").filter((name) => icons.has(name)));
+/** Ingredient → dish → the amount it asks for. What is already bought is not kept here: it is what `held` has. */
+const shopping = new Map(load("shopping").filter(([name]) => icons.has(name)).map(([name, dishes]) => [name, new Map(dishes)]));
 const ui = { type: types[0].name, query: "", last: null, dishQuery: "", kind: null };
 
-function load() {
+function load(key) {
   try {
-    return JSON.parse(localStorage.getItem("held")) ?? [];
+    return JSON.parse(localStorage.getItem(key)) ?? [];
   } catch {
     return [];
   }
@@ -52,8 +54,9 @@ function load() {
 function save() {
   try {
     localStorage.setItem("held", JSON.stringify([...held]));
+    localStorage.setItem("shopping", JSON.stringify([...shopping].map(([name, dishes]) => [name, [...dishes]])));
   } catch {
-    // Private browsing: the selection lasts until the page closes.
+    // Private browsing: the selection and the list last until the page closes.
   }
 }
 
@@ -208,11 +211,13 @@ function decimal(value) {
   return value.toLocaleString("es-CL", { maximumFractionDigits: 2 });
 }
 
+const amountText = (ingredient) => amount(ingredient) || "sin cantidad";
+
 /** One row per ingredient. `extra` gives the lines that a page adds under a name, and `added` the names to highlight. */
 function ingredientRows(ingredients, extra = () => "", added = []) {
   return ingredients
     .map((i) => {
-      const detail = [amount(i) || "sin cantidad", i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
+      const detail = [amountText(i), i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
       const isNew = added.includes(i.name);
       return `<li${isNew ? ' class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${isNew ? '<small class="tag">se agrega</small>' : ""}${extra(i.name)}</div></li>`;
     })
@@ -265,6 +270,7 @@ function recipe({ section, id, version }) {
     ${current.incomplete ? '<p class="warning">El video deja la receta completa en otro sitio. Aquí está solo lo que muestra.</p>' : ""}
     <h2 class="rule">Ingredientes</h2>
     <ul class="ingredients">${ingredientRows(current.ingredients, (name) => covered?.tags.get(name) ?? "", adds)}</ul>
+    <div class="shop">${shopAction(current)}</div>
     ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
     ${current.steps.length ? `<h2 class="rule">Preparación</h2>
       <a class="action" href="${cookLink(section, id, version, 1)}">Cocinar paso a paso</a><ol class="steps">${current.steps.map((s) => `<li><span>${esc(s)}</span></li>`).join("")}</ol>` : ""}
@@ -280,6 +286,66 @@ function variation(base, v, href, n) {
     ${n && drops.length ? `<p><span class="lack">Sin:</span> ${listed(drops)}</p>` : ""}
     ${n && !adds.length && !drops.length ? "<p>Los mismos ingredientes, con otras cantidades o pasos.</p>" : ""}
     <div class="actions"><a href="${href}">Ver esta versión</a><a href="${esc(v.source.url)}" target="_blank" rel="noopener noreferrer">Video de @${esc(v.source.creator)}</a></div></section>`;
+}
+
+// Shopping list
+
+const lacking = (version) => scoreVersion(version, held, staples, credits).missing;
+const toBuy = () => [...shopping.keys()].filter((name) => !held.has(name)).length;
+
+function shopAction(version) {
+  const missing = lacking(version);
+  if (!missing.length) return "";
+  if (missing.every((name) => shopping.has(name))) return '<a class="action" href="#/compras">Ver la lista de compras</a>';
+  return `<button class="action" data-shop>Agregar ${count(missing.length, "ingrediente", "ingredientes")} a las compras</button>`;
+}
+
+function addToShopping({ id, version }) {
+  const dish = dishesById.get(id), chosen = dish.versions[version];
+  const missing = lacking(chosen);
+  for (const name of missing) {
+    const amounts = chosen.ingredients.filter((i) => i.name === name && !i.optional).map(amountText);
+    shopping.set(name, (shopping.get(name) ?? new Map()).set(dish.name, [...new Set(amounts)].join(" + ")));
+  }
+  save();
+  drawToBuy();
+  view.querySelector(".shop").innerHTML = shopAction(chosen);
+  view.querySelector(".shop a").focus({ preventScroll: true });
+  status.textContent = `${count(missing.length, "ingrediente agregado", "ingredientes agregados")} a las compras.`;
+}
+
+function shoppingList() {
+  const groups = data.types.map((t) => ({ name: t.name, items: t.ingredients.filter((i) => shopping.has(i.name)) })).filter((g) => g.items.length);
+  view.innerHTML = `${banner()}<div class="bar"><h1>Compras</h1><button class="clear" data-remove-bought>Quitar lo comprado</button></div>
+    ${groups.map((g) => `<h2 class="group">${esc(g.name)}</h2><ul class="shopping">${g.items.map(shoppingRow).join("")}</ul>`).join("")}
+    ${groups.length ? '<p class="note">Lo que marcas pasa a tus ingredientes.</p>' : `<div class="empty">${icon(TYPE_ICONS.verduras, 120)}<p>No hay nada que comprar. Abre una receta y agrega lo que te falta.</p></div>`}`;
+}
+
+function shoppingRow({ name, icon: drawing }) {
+  const dishes = [...shopping.get(name)].map(([dish, wanted]) => `<small>${esc(wanted)} · ${esc(dish)}</small>`).join("");
+  return `<li><button class="buy" data-buy="${esc(name)}" aria-pressed="${held.has(name)}">${icon(drawing, 44)}<span><b>${esc(name)}</b>${dishes}</span></button>
+    <button class="remove" data-remove="${esc(name)}" aria-label="Quitar ${esc(name)} de la lista">×</button></li>`;
+}
+
+function buy(name, button) {
+  held.has(name) ? held.delete(name) : held.add(name);
+  save();
+  button.setAttribute("aria-pressed", held.has(name));
+  drawToBuy();
+}
+
+function removeFromShopping(names) {
+  for (const name of names) shopping.delete(name);
+  save();
+  shoppingList();
+  drawToBuy();
+  view.focus({ preventScroll: true });
+}
+
+function drawToBuy() {
+  $("#to-buy").textContent = toBuy() || "";
+  const removeBought = view.querySelector("[data-remove-bought]");
+  if (removeBought) removeBought.hidden = toBuy() === shopping.size;
 }
 
 // Cook mode: one step at a time, with the screen on
@@ -334,13 +400,15 @@ document.addEventListener("visibilitychange", keepScreenOn);
 
 function route() {
   const [, section, id, version, step] = location.hash.split("/");
+  if (section === "compras") return { page: "shoppingList", section };
   const page = { cocinar: "suggestions", recetas: "cookbook" }[section];
   if (page && id) return { page: step ? "steps" : "recipe", section, id: decodeURIComponent(id), version: Number(version ?? 0), step: Number(step) };
   return { page: page ?? "pantry", section };
 }
 
 const banner = () => (data.demo ? '<p class="demo">Demo con recetas inventadas</p>' : "");
-const PAGES = { pantry, suggestions, cookbook, recipe, steps };
+const PAGES = { pantry, suggestions, cookbook, recipe, steps, shoppingList };
+const TABS = { recetas: "#/recetas", compras: "#/compras" };
 const scrolls = new Map();
 let shownHash = null;
 
@@ -351,8 +419,9 @@ function render() {
   setCooking(Boolean(view.querySelector(".stepper")));
   if (cooking && shownHash === view.querySelector(".back").hash) cookingFrom = shownHash;
   drawTray();
+  drawToBuy();
   for (const link of document.querySelectorAll("nav a")) {
-    const active = link.hash === (current.section === "recetas" ? "#/recetas" : "#/");
+    const active = link.hash === (TABS[current.section] ?? "#/");
     active ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
   scrollTo(0, ["recipe", "steps"].includes(current.page) ? 0 : (scrolls.get(location.hash) ?? 0));
@@ -379,7 +448,11 @@ document.addEventListener("click", (event) => {
   } else if (button.dataset.kind) {
     ui.kind = button.dataset.kind === "todo" ? null : button.dataset.kind;
     drawDishes();
-  } else if (button.matches(".cook")) cook();
+  } else if (button.dataset.buy) buy(button.dataset.buy, button);
+  else if (button.dataset.remove) removeFromShopping([button.dataset.remove]);
+  else if ("removeBought" in button.dataset) removeFromShopping([...shopping.keys()].filter((name) => held.has(name)));
+  else if ("shop" in button.dataset) addToShopping(route());
+  else if (button.matches(".cook")) cook();
   else if (button.matches(".clear")) {
     held.clear();
     ui.last = null;
