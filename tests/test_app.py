@@ -162,10 +162,16 @@ Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
 HELD_LOCKS = "locks.filter((lock) => !lock.released).length"
 
 
+def place_in_history(page):
+    return page.evaluate("navigation.currentEntry.index")
+
+
 def test_a_recipe_is_cooked_one_step_at_a_time(page):
     page.goto("/#/recetas")
     page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    expect(page.locator(".steps li")).to_have_count(5)
     all_steps = page.locator(".steps li").all_inner_texts()
+    recipe = place_in_history(page)
     page.get_by_role("link", name="Cocinar paso a paso").tap()
 
     named = page.locator(".cooking > .ingredients li")
@@ -174,13 +180,15 @@ def test_a_recipe_is_cooked_one_step_at_a_time(page):
         expect(page.locator(".step")).to_have_text(step)
         expect(page.get_by_role("link", name="Recetario")).to_be_hidden()
         assert fits(page)
+        assert place_in_history(page) == recipe + 1
         if n == 3:
             assert [row.locator("b").inner_text() for row in named.all()] == ["arroz", "caldo de pollo"]
             expect(named.last).to_contain_text("4 tazas")
         page.get_by_role("link", name="Siguiente" if n < len(all_steps) else "Terminar").tap()
 
     expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
-    page.go_back()
+    assert place_in_history(page) == recipe
+    page.evaluate("history.back()")
     expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
 
 
@@ -196,7 +204,9 @@ def test_the_step_survives_a_reload_and_the_phone_goes_back_to_the_recipe(page):
     page.goto("/#/recetas/arroz-del-faro")
     page.get_by_role("link", name="Cocinar paso a paso").tap()
     page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
     page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
     page.reload()
     expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
     page.go_back()
