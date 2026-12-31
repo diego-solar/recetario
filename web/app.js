@@ -304,11 +304,11 @@ function steps({ section, id, version, step }) {
   </div>
   <div class="stepper">
     ${step > 1 ? `<a href="${cookLink(section, id, version, step - 1)}" data-replace>Anterior</a>` : ""}
-    <a class="next" href="${last ? leave : cookLink(section, id, version, step + 1)}" data-replace>${last ? "Terminar" : "Siguiente"}</a>
+    <a class="next" href="${last ? leave : cookLink(section, id, version, step + 1)}" data-replace ${last ? "data-finish" : ""}>${last ? "Terminar" : "Siguiente"}</a>
   </div>`;
 }
 
-let cooking = false, cookingFrom = null, screenLock = null;
+let cooking = false, screenLock = null;
 
 /** The browser drops the lock when the app is hidden, and refuses it with a low battery. Cooking goes on without it. */
 async function keepScreenOn() {
@@ -342,14 +342,15 @@ function route() {
 const banner = () => (data.demo ? '<p class="demo">Demo con recetas inventadas</p>' : "");
 const PAGES = { pantry, suggestions, cookbook, recipe, steps };
 const scrolls = new Map();
-let shownHash = null;
+const DOUBLE_TAP_MS = 500;
+let shownHash = null, finishedAt = -Infinity;
 
 function render() {
   if (shownHash !== null) scrolls.set(shownHash, scrollY);
   const current = route();
   PAGES[current.page](current);
   setCooking(Boolean(view.querySelector(".stepper")));
-  if (cooking && shownHash === view.querySelector(".back").hash) cookingFrom = shownHash;
+  if (cooking && shownHash === view.querySelector(".back").hash) history.replaceState({ recipe: shownHash }, "");
   drawTray();
   for (const link of document.querySelectorAll("nav a")) {
     const active = link.hash === (current.section === "recetas" ? "#/recetas" : "#/");
@@ -361,11 +362,16 @@ function render() {
 }
 
 document.addEventListener("click", (event) => {
+  if (event.timeStamp - finishedAt < DOUBLE_TAP_MS) return event.preventDefault();
   const link = event.target.closest("a[data-replace]");
   if (link) {
-    // Cook mode is one entry of the history, so the back button of the phone leaves it at once.
+    // Cook mode is one entry of the history, so the back button of the phone leaves it at once. The entry keeps
+    // the recipe that opened it, also after a reload, and leaving goes back to that recipe.
     event.preventDefault();
-    link.hash === cookingFrom ? history.back() : location.replace(link.href);
+    if ("finish" in link.dataset) finishedAt = event.timeStamp;
+    if (link.hash === history.state?.recipe) return history.back();
+    history.replaceState(history.state, "", link.href);
+    render();
     return;
   }
   const button = event.target.closest("button");
