@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { difference, suggest } from "./matching.js";
+import { difference, scoreVersion, substituteIndex, suggest } from "./matching.js";
 
 const TYPE_ICONS = {
   "verduras": ["root", "#ea7f24", "#5a9e3a"],
@@ -26,6 +26,7 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const data = await (await fetch("data.json")).json();
 const staples = new Set(data.staples);
+const credits = substituteIndex(data.substitutes);
 const icons = new Map(data.types.flatMap((t) => t.ingredients.map((i) => [i.name, i.icon])));
 const dishesById = new Map(data.dishes.map((d, n) => [d.id, { ...d, number: n + 1 }]));
 const uses = new Map();
@@ -148,7 +149,7 @@ function suggestions() {
 function suggestionRow({ dish, index, missing, swaps, have }) {
   const total = missing.length + swaps.length + have.length;
   const shown = missing.slice(0, 5).map(esc).join(", ") + (missing.length > 5 ? ` y ${missing.length - 5} más` : "");
-  return `<li><a href="#/recetas/${dish.id}${index ? `/${index}` : ""}">${icon(dish.icon, 72)}<div>
+  return `<li><a href="#/cocinar/${dish.id}${index ? `/${index}` : ""}">${icon(dish.icon, 72)}<div>
     <h2>${esc(dish.name)}</h2>
     <p class="meta">Tienes ${have.length + swaps.length} de ${total}</p>
     ${missing.length ? `<p class="missing"><span class="lack">Falta:</span> ${shown}</p>` : ""}
@@ -209,7 +210,22 @@ function decimal(value) {
 
 const listed = (names) => names.map(esc).join(", ");
 
-function recipe({ id, version }) {
+/** What the selection covers of a version. Null when nothing is selected, because everything would be missing. */
+function coverage(version) {
+  if (!held.size) return null;
+  const { have, swaps, missing } = scoreVersion(version, held, staples, credits);
+  return {
+    owned: have.length + swaps.length,
+    total: have.length + swaps.length + missing.length,
+    tags: new Map([
+      ...have.map((name) => [name, '<small class="swap">Tienes</small>']),
+      ...swaps.map((s) => [s.wanted, `<small><span class="swap">Cambio:</span> ${esc(s.have)}</small>`]),
+      ...missing.map((name) => [name, '<small class="lack">Falta</small>']),
+    ]),
+  };
+}
+
+function recipe({ section, id, version }) {
   const dish = dishesById.get(id);
   const current = dish?.versions[version];
   if (!current) {
@@ -218,11 +234,12 @@ function recipe({ id, version }) {
   }
   const base = dish.versions[0];
   const { adds, drops } = difference(base, current, staples);
-  const link = (n) => `#/recetas/${id}${n ? `/${n}` : ""}`;
-  const facts = [current.servings && count(current.servings, "porción", "porciones"), current.minutes && `${current.minutes} min`].filter(Boolean);
+  const link = (n) => `#/${section}/${id}${n ? `/${n}` : ""}`;
+  const covered = coverage(current);
+  const facts = [covered && `Tienes ${covered.owned} de ${covered.total}`, current.servings && count(current.servings, "porción", "porciones"), current.minutes && `${current.minutes} min`].filter(Boolean);
   const others = dish.versions.map((v, n) => ({ v, n })).filter(({ n }) => n !== version);
 
-  view.innerHTML = `${banner()}<a class="back" href="#/recetas">‹&nbsp; Recetario</a>
+  view.innerHTML = `${banner()}<a class="back" href="#/${section}">‹&nbsp; ${section === "cocinar" ? "Con lo que tienes" : "Recetario"}</a>
   <article class="card">
     <header>
       <span class="number">${dish.number}</span><h1>${esc(dish.name)}</h1>
@@ -238,7 +255,7 @@ function recipe({ id, version }) {
       .map((i) => {
         const detail = [amount(i) || "sin cantidad", i.preparation, i.optional && "opcional"].filter(Boolean).map(esc).join(" · ");
         const added = version && adds.includes(i.name);
-        return `<li ${added ? 'class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${added ? '<small class="tag">se agrega</small>' : ""}</div></li>`;
+        return `<li ${added ? 'class="added"' : ""}>${icon(icons.get(i.name), 44)}<div><b>${esc(i.name)}</b><small>${detail}</small>${added ? '<small class="tag">se agrega</small>' : ""}${covered?.tags.get(i.name) ?? ""}</div></li>`;
       })
       .join("")}</ul>
     ${version && drops.length ? `<p class="note meta">No lleva ${listed(drops)}.</p>` : ""}
@@ -261,10 +278,9 @@ function variation(base, v, href, n) {
 
 function route() {
   const [, section, id, version] = location.hash.split("/");
-  if (section === "cocinar") return { page: "suggestions" };
-  if (section === "recetas" && id) return { page: "recipe", id: decodeURIComponent(id), version: Number(version ?? 0) };
-  if (section === "recetas") return { page: "cookbook" };
-  return { page: "pantry" };
+  const page = { cocinar: "suggestions", recetas: "cookbook" }[section];
+  if (page && id) return { page: "recipe", section, id: decodeURIComponent(id), version: Number(version ?? 0) };
+  return { page: page ?? "pantry", section };
 }
 
 const banner = () => (data.demo ? '<p class="demo">Demo con recetas inventadas</p>' : "");
@@ -277,9 +293,8 @@ function render() {
   const current = route();
   PAGES[current.page](current);
   drawTray();
-  const inCookbook = current.page === "cookbook" || current.page === "recipe";
   for (const link of document.querySelectorAll("nav a")) {
-    const active = link.hash === (inCookbook ? "#/recetas" : "#/");
+    const active = link.hash === (current.section === "recetas" ? "#/recetas" : "#/");
     active ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
   scrollTo(0, current.page === "recipe" ? 0 : (scrolls.get(location.hash) ?? 0));

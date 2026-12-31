@@ -108,6 +108,49 @@ def test_a_close_match_names_what_is_missing_and_what_is_substituted(page):
     assert fits(page)
 
 
+def test_a_suggested_recipe_says_what_you_have_what_is_missing_and_what_to_swap(page):
+    pick(page, "carnes", "pechuga de pollo")
+    pick(page, "granos", "arroz")
+    pick(page, "verduras", "ajo", "cebolla")
+    page.get_by_role("button", name="Cocinar").tap()
+    row = page.locator(".dishes li", has_text="Arroz del faro")
+    stated = row.locator(".meta").inner_text()
+    row.locator("a").tap()
+    page.get_by_role("link", name="Base").tap()
+
+    def ingredient(name):
+        return page.locator(".ingredients li", has=page.get_by_text(name, exact=True)).first
+
+    expect(ingredient("arroz")).to_contain_text("Tienes")
+    expect(ingredient("muslo de pollo")).to_contain_text("Cambio: pechuga de pollo")
+    expect(ingredient("caldo de pollo")).to_contain_text("Falta")
+    for assumed_or_optional in ("sal", "perejil"):
+        expect(ingredient(assumed_or_optional)).not_to_contain_text("Falta")
+    assert fits(page)
+
+    page.locator(".back").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Con lo que tienes")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    expect(page.locator(".facts")).to_contain_text(stated)
+
+
+def test_a_recipe_remembers_that_it_was_suggested_after_a_reload(page):
+    pick(page, "granos", "arroz")
+    page.get_by_role("button", name="Cocinar").tap()
+    page.locator(".dishes a").first.tap()
+    page.reload()
+    expect(page.get_by_role("link", name="Ingredientes")).to_have_attribute("aria-current", "page")
+    page.locator(".back").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Con lo que tienes")
+
+
+def test_a_recipe_marks_nothing_as_missing_without_a_selection(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    expect(page.locator(".ingredients li").first).to_be_visible()
+    expect(page.locator(".card")).not_to_contain_text("Falta")
+    expect(page.locator(".facts")).not_to_contain_text("Tienes")
+
+
 def test_the_selection_survives_a_reload(page):
     pick(page, "verduras", "tomate")
     page.reload()

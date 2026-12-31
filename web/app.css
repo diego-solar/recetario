@@ -128,6 +128,8 @@ nav a[aria-current] { border-color: var(--rust); color: var(--rust); }
 .ingredients li > div { min-width: 0; overflow-wrap: anywhere; }
 .ingredients b { display: block; }
 .ingredients small { font-size: .9375rem; color: var(--ink-soft); display: block; }
+.ingredients small.swap { color: var(--moss); }
+.ingredients small.lack { color: var(--rust); }
 .ingredients .added { box-shadow: inset 0 0 0 2px var(--moss); background: #dfe6b8; }
 .tag { color: var(--moss); font-weight: 700; }
 .steps { padding: 0; list-style: none; counter-reset: step; display: grid; gap: 1rem; font-size: 1.1875rem; line-height: 1.42; }
