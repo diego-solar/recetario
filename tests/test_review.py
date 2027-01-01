@@ -18,12 +18,12 @@ def brand(name, product, standing):
     return Brand(recipe=None, name=name, product=product, standing=standing, quote=name, source="caption")
 
 
-def flags_of(ingredients=(), notes=(), brands=(), caption="", subtitles=""):
+def flags_of(ingredients=(), notes=(), brands=(), caption=""):
     video = Video("1", "https://example.com/1", "cocinera", "", caption, 30)
     records = {"1": record_of("1", recipe("guiso", list(ingredients) or [ingredient("arroz")]))}
     answer = Notes(brands=list(brands), notes=list(notes))
     stored = {"1": NotesRecord(video_id="1", model="test", asked="", answer=answer)}
-    return review([video], records, stored, {"1": subtitles})
+    return review([video], records, stored)
 
 
 def reasons(**parts):
@@ -38,15 +38,19 @@ def test_one_amount_for_two_ingredients_is_flagged_with_its_source():
     assert flag.quote == words
 
 
-def test_an_amount_that_the_video_repeats_is_not_shared():
-    twice = [amount("sal", "1 cda"), amount("azúcar", "1 cda")]
-    assert reasons(ingredients=twice, caption="Sal: 1 cda. Azúcar:", subtitles="1 cda") == []
-    same_name = [amount("huevo", "1 huevo"), amount("huevo", "1 huevo")]
-    assert reasons(ingredients=same_name, caption="1 huevo") == []
+def test_a_shared_amount_is_flagged_even_if_the_video_says_it_twice():
+    words = "1 cda de comino y cilantro"
+    spices = [amount("comino", words), amount("cilantro", words)]
+    assert reasons(ingredients=spices, caption=f"{words}. Repito, {words}.") == [SHARED_AMOUNT]
+
+
+def test_the_same_ingredient_twice_does_not_share_its_amount():
+    assert reasons(ingredients=[amount("huevo", "1 huevo"), amount("huevo", "1 huevo")]) == []
 
 
 def test_ingredients_without_an_amount_are_not_shared():
-    assert reasons(ingredients=[ingredient("sal"), ingredient("pimienta")]) == []
+    words = "sal y pimienta al gusto"
+    assert reasons(ingredients=[amount("sal", words, None), amount("pimienta", words, None)]) == []
 
 
 @pytest.mark.parametrize(

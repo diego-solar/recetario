@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from .collection import Video, load_collection
-from .extract import load_records, read_subtitles
+from .extract import load_records
 from .notes import load_notes
 from .schema import Note, NoteKind, Notes, NotesRecord, Recipe, Standing, VideoRecord
 
@@ -56,15 +56,14 @@ def plain(text: str) -> str:
     return re.sub(r"\W+", " ", unicodedata.normalize("NFC", text)).strip()
 
 
-def shared_amounts(video_id: str, recipe: Recipe, source: str) -> Iterator[Flag]:
-    """One spoon of cumin and coriander is not a spoon of each. An amount that the source repeats is not shared."""
+def shared_amounts(video_id: str, recipe: Recipe) -> Iterator[Flag]:
+    """One spoon of cumin and coriander is not a spoon of each."""
     by_words = defaultdict(list)
     for i in recipe.ingredients:
         if i.quantity is not None:
             by_words[plain(i.original_text)].append(i)
-    for words, ingredients in by_words.items():
-        names = {i.name for i in ingredients}
-        if len(names) > 1 and source.count(words) < len(ingredients):
+    for ingredients in by_words.values():
+        if len({i.name for i in ingredients}) > 1:
             amounts = ", ".join(f"{i.name} {i.quantity:g} {i.unit or ''}".strip() for i in ingredients)
             yield Flag(video_id, SHARED_AMOUNT, f"{recipe.title}: {amounts}", ingredients[0].original_text)
 
@@ -86,19 +85,13 @@ def reasons_to_read(note: Note, advertised: set[str]) -> Iterator[str]:
         yield SPONSORED
 
 
-def review(
-    videos: list[Video],
-    records: dict[str, VideoRecord],
-    notes: dict[str, NotesRecord],
-    subtitles: dict[str, str],
-) -> list[Flag]:
+def review(videos: list[Video], records: dict[str, VideoRecord], notes: dict[str, NotesRecord]) -> list[Flag]:
     flags = []
     for video in videos:
         record = records.get(video.id)
         if record and record.extraction:
-            source = plain(f"{video.caption} {subtitles.get(video.id, '')}")
             for recipe in record.extraction.recipes:
-                flags += shared_amounts(video.id, recipe, source)
+                flags += shared_amounts(video.id, recipe)
         if stored := notes.get(video.id):
             advertised = advertised_words(stored.answer)
             for note in stored.answer.notes:
@@ -130,8 +123,7 @@ def main() -> int:
     videos = load_collection()
     if args.ids:
         videos = [v for v in videos if v.id in args.ids]
-    subtitles = {v.id: read_subtitles(v.id) for v in videos}
-    print(report(review(videos, load_records(), load_notes(), subtitles)))
+    print(report(review(videos, load_records(), load_notes())))
     return 0
 
 
