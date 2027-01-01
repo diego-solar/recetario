@@ -1,13 +1,14 @@
 import json
 from contextlib import contextmanager
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from factories import ingredient, recipe, record_of
 
 from recetario.build import collect_versions, compile_data
 from recetario.collection import Video
-from recetario.extract import ATTEMPTS, DailyQuotaReached
+from recetario.extract import ATTEMPTS, DailyQuotaReached, Gemini
 from recetario.notes import answer_all, build_questions, load_notes
 
 VIDEO = Video("1", "https://example.com/1", "cocinera", "", "Dos platos para la semana", 30)
@@ -61,6 +62,27 @@ class FakeGemini:
         if isinstance(given, Exception):
             raise given
         return given
+
+
+class FailedCleanup(Gemini):
+    """Uploads and deletes with the real code, against a service that refuses every deletion."""
+
+    model = "fake"
+
+    def __init__(self, given):
+        self.given = given
+        self.refused = []
+        video = SimpleNamespace(name="files/1", state=SimpleNamespace(name="ACTIVE"))
+        self.client = SimpleNamespace(files=SimpleNamespace(upload=lambda **_: video, delete=self.refuse))
+
+    def refuse(self, name):
+        self.refused.append(name)
+        raise ConnectionError("sin conexión")
+
+    def ask(self, file, prompt, schema):
+        if isinstance(self.given, Exception):
+            raise self.given
+        return self.given
 
 
 def run(folder, gemini, videos=(VIDEO,), recipes=(RICE, CHICKEN), again=False):
@@ -141,6 +163,19 @@ def test_a_file_that_a_power_cut_damaged_is_asked_again(tmp_path, damage):
     (tmp_path / "1.json").write_bytes(damage)
     run(tmp_path, FakeGemini(answer(note("el reposo"))))
     assert load_notes(tmp_path)["1"].answer.notes[0].text == "el reposo"
+
+
+def test_the_notes_are_stored_even_if_the_uploaded_video_cannot_be_deleted(tmp_path):
+    (tmp_path / "1.mp4").touch()
+    gemini = FailedCleanup(answer(note("el reposo")))
+    run(tmp_path, gemini)
+    assert gemini.refused == ["files/1"]
+    assert set(load_notes(tmp_path)) == {"1"}
+
+
+def test_the_daily_quota_stops_the_run_even_if_the_uploaded_video_cannot_be_deleted(tmp_path):
+    (tmp_path / "1.mp4").touch()
+    assert run(tmp_path, FailedCleanup(DailyQuotaReached("fake"))) == 2
 
 
 def test_a_video_without_recipes_is_not_asked(tmp_path):
