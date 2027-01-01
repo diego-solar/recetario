@@ -134,6 +134,8 @@ To process your own collection, install `.[pipeline]`, put the listing in `priva
 
 [docs/publishing.md](docs/publishing.md) explains how to publish both sites and how to record the images of this page again.
 
+[CONTRIBUTING.md](CONTRIBUTING.md) explains what a pull request needs.
+
 ## Limits
 
 - The labels come from an AI. A person has not audited them.
