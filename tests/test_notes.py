@@ -10,6 +10,7 @@ from recetario.build import collect_versions, compile_data
 from recetario.collection import Video
 from recetario.extract import ATTEMPTS, DailyQuotaReached, Gemini
 from recetario.notes import answer_all, build_questions, load_notes
+from recetario.schema import Extraction, Notes, VideoRecord
 
 VIDEO = Video("1", "https://example.com/1", "cocinera", "", "Dos platos para la semana", 30)
 RICE = recipe("arroz", [ingredient("arroz")])
@@ -44,16 +45,18 @@ def answer(*notes, brands=()):
 
 
 class FakeGemini:
-    """Gives the prepared answers in order and keeps the prompts that it receives."""
+    """Gives the prepared answers in order and keeps what it receives."""
 
     model = "fake"
 
     def __init__(self, *answers):
         self.answers = list(answers)
         self.prompts = []
+        self.shown = []
 
     @contextmanager
     def showing(self, path, schema):
+        self.shown.append((path.name, schema))
         yield self.ask
 
     def ask(self, prompt):
@@ -101,6 +104,7 @@ def test_a_video_with_notes_is_not_asked_again(tmp_path):
     first, second = FakeGemini(answer(note("el reposo"))), FakeGemini()
     run(tmp_path, first)
     run(tmp_path, second)
+    assert first.shown == [("1.mp4", Notes)]
     assert len(first.prompts) == 1
     assert second.prompts == []
     assert load_notes(tmp_path)["1"].answer.notes[0].text == "el reposo"
@@ -128,11 +132,20 @@ def test_new_subtitles_ask_the_video_again(tmp_path):
     assert "Déjalo reposar" in second.prompts[0]
 
 
+def test_the_model_reads_the_stored_recipes_with_their_numbers(tmp_path):
+    gemini = FakeGemini(answer())
+    run(tmp_path, gemini)
+    for number, dish, food in [(1, "arroz", "arroz"), (2, "pollo asado", "pollo")]:
+        recipe_text = f"Receta {number}: {dish}\nIngredientes:\n- {food}: {food}\nPasos:\n1. Cocina."
+        assert recipe_text in gemini.prompts[0]
+
+
 @pytest.mark.parametrize("wrong", [note("el reposo", 3), note("el reposo", 0)])
 def test_a_note_about_a_recipe_that_does_not_exist_goes_back_to_the_model(tmp_path, wrong):
     gemini = FakeGemini(answer(wrong), answer(note("el reposo", 2)))
     run(tmp_path, gemini)
     assert len(gemini.prompts) == 2
+    assert "notes.0.recipe" in gemini.prompts[1]
     assert load_notes(tmp_path)["1"].answer.notes[0].recipe == 2
 
 
@@ -153,6 +166,7 @@ def test_the_daily_quota_stops_the_run_and_keeps_what_was_done(tmp_path):
     videos = [replace(VIDEO, id=str(n)) for n in range(1, 4)]
     gemini = FakeGemini(answer(), DailyQuotaReached("fake"))
     assert run(tmp_path, gemini, videos) == 2
+    assert len(gemini.prompts) == 2
     assert set(load_notes(tmp_path)) == {"1"}
     assert run(tmp_path, FakeGemini(answer(), answer()), videos) == 0
     assert set(load_notes(tmp_path)) == {"1", "2", "3"}
@@ -179,9 +193,12 @@ def test_the_daily_quota_stops_the_run_even_if_the_uploaded_video_cannot_be_dele
 
 
 def test_a_video_without_recipes_is_not_asked(tmp_path):
-    gemini = FakeGemini()
-    assert answer_all(build_questions([VIDEO], {}, tmp_path), gemini, 1, folder=tmp_path) == 0
-    assert gemini.prompts == []
+    opinion = Extraction(language="es", outcome="no_recipe", no_recipe_reason="Es una opinión.", recipes=[])
+    record = VideoRecord(
+        video_id="1", model="test", prompt_version=1, outcome="no_recipe", extraction=opinion
+    )
+    for records in ({}, {"1": record}):
+        assert build_questions([VIDEO], records, tmp_path) == []
 
 
 def test_each_recipe_gets_its_own_notes_and_the_shared_ones(tmp_path):
