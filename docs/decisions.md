@@ -58,7 +58,7 @@ Each note keeps the exact words of its source, so that it can be checked. Those 
 
 ### Files, not a database
 
-The private collection compiles to one `data.json` of 381 KB with 180 recipes. The phone loads it once and matches in memory. A database would add a server and a query layer for data that changes only when the pipeline runs.
+The private collection compiles to one `data.json` of 381 KB with 180 recipes, without the notes. The phone loads it once and matches in memory. A database would add a server and a query layer for data that changes only when the pipeline runs.
 
 ### A hand-written ingredient catalog
 
@@ -114,4 +114,4 @@ The site first went up with the demo data. [`check_refusal.py`](../tools/check_r
 
 ### The history is scanned, not only the last commit
 
-A file removed in a later commit is still public in git. [`scan_history.py`](../tools/scan_history.py) reads every version of every file, and CI runs it on every push. On the author's machine it also searches for fragments of the real captions, subtitles, and recipes.
+A file removed in a later commit is still public in git. [`scan_history.py`](../tools/scan_history.py) reads every version of every file, and CI runs it on every push. On the author's machine it also searches for fragments of the real captions, subtitles, recipes, and notes.
