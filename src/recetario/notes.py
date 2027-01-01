@@ -1,11 +1,12 @@
 """Asks Gemini what else each video says about its stored recipes: reasons, techniques, substitutions, brands.
 
-Safe to stop and run again: a video is asked only if its prompt, its caption or its recipes changed since the
-stored answer. A failed video stores nothing, so the next run retries it.
+Safe to stop and run again: a video is asked only if its prompt, its caption, its subtitles or its recipes
+changed since the stored answer. A failed video stores nothing, so the next run retries it.
 """
 
 import argparse
 import hashlib
+import json
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -117,6 +118,15 @@ def load_notes(folder: Path = NOTES) -> dict[str, NotesRecord]:
     }
 
 
+def is_answered(question: Question, folder: Path) -> bool:
+    """A file that a power cut left empty or damaged is not an answer, so the next run replaces it."""
+    try:
+        stored = json.loads((folder / f"{question.video_id}.json").read_bytes())
+    except (FileNotFoundError, ValueError):
+        return False
+    return stored["asked"] == question.fingerprint
+
+
 def answer_all(
     questions: list[Question],
     gemini: Gemini,
@@ -126,8 +136,7 @@ def answer_all(
     videos: Path = VIDEOS,
 ) -> int:
     """Asks the questions that have no stored answer, or all of them with `again`."""
-    stored = {} if again else load_notes(folder)
-    pending = [q for q in questions if q.video_id not in stored or stored[q.video_id].asked != q.fingerprint]
+    pending = [q for q in questions if again or not is_answered(q, folder)]
 
     def work(question: Question) -> None:
         try:

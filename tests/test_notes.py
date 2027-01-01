@@ -136,6 +136,13 @@ def test_the_daily_quota_stops_the_run_and_keeps_what_was_done(tmp_path):
     assert set(load_notes(tmp_path)) == {"1", "2", "3"}
 
 
+@pytest.mark.parametrize("damage", [b"", b"\0" * 300, b'{"video_id": "1", "answer": {"bra'])
+def test_a_file_that_a_power_cut_damaged_is_asked_again(tmp_path, damage):
+    (tmp_path / "1.json").write_bytes(damage)
+    run(tmp_path, FakeGemini(answer(note("el reposo"))))
+    assert load_notes(tmp_path)["1"].answer.notes[0].text == "el reposo"
+
+
 def test_a_video_without_recipes_is_not_asked(tmp_path):
     gemini = FakeGemini()
     assert answer_all(build_questions([VIDEO], {}, tmp_path), gemini, 1, folder=tmp_path) == 0
