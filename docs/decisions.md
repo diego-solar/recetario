@@ -54,6 +54,20 @@ The comparison has two limits. The sample is small. The Claude models received f
 
 Each note keeps the exact words of its source, so that it can be checked. Those words are the creator's, so the build leaves them out of the site.
 
+### Rules point at doubtful notes, and a person decides
+
+A note can quote its source correctly and still be wrong. [`review.py`](../src/recetario/review.py) lists the recipes and notes that match one of five rules, next to the words of the video:
+
+- One amount is given to several ingredients.
+- A note reports that the recipe, the video, and the caption do not agree.
+- A note warns against something, and its quote does not.
+- A note talks about health or nutrition.
+- A note names a product that the video advertises.
+
+Nothing is rejected or sent back to the model. Most flags are correct notes, and another request could repeat the mistake. An error in a recipe has to be fixed in the recipe.
+
+The rules were written after reading the notes of 101 videos, so how well they work on new ones is not known. They cannot recognize a joke that the model took as advice. Someone still has to read the notes before they are published.
+
 ## Data
 
 ### Files, not a database
