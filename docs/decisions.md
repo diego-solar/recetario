@@ -44,7 +44,7 @@ The private collection compiles to one `data.json` of 381 KB with 180 recipes. T
 
 ### A hand-written ingredient catalog
 
-[`ingredientes.toml`](../data/ingredientes.toml) has 342 ingredients in 11 food types, with 953 other spellings. The build stops if a recipe uses a name that the catalog does not have. The error is deliberate: an unknown ingredient would never match anything, and nobody would notice.
+[`ingredientes.toml`](../data/ingredientes.toml) has more than 340 ingredients in 11 food types, with more than 950 other spellings. The build stops if a recipe uses a name that the catalog does not have. The error is deliberate: an unknown ingredient would never match anything, and nobody would notice.
 
 ### Dishes merged by hand
 
