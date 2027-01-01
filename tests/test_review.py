@@ -96,6 +96,14 @@ def test_a_note_about_an_advertised_product_is_flagged():
     assert reasons(notes=notes, brands=[brand("Faro Viejo", "margarina", "recomendada")]) == []
 
 
+@pytest.mark.parametrize(
+    ("product", "text", "expected"),
+    [("mezcla para queque", "Sirve para decorar.", []), ("sal de mar", "La sal va al final.", [SPONSORED])],
+)
+def test_only_the_words_that_name_the_product_count(product, text, expected):
+    assert reasons(notes=[note(text)], brands=[brand("Faro Viejo", product, "publicidad")]) == expected
+
+
 def test_a_note_that_the_site_does_not_show_is_not_flagged():
     assert reasons(notes=[note("El caldo es más sano.", in_recipe=True)]) == []
 

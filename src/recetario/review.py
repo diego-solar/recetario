@@ -38,6 +38,7 @@ ABOUT_HEALTH = re.compile(
     r"\b(san[ao]s?|saludables?|salud|nutri\w+|calorias?|proteinas?|vitaminas?|digest\w+|colesterol|cafeina"
     r"|dieta|adelgaza\w*|engorda\w*|antioxidantes?)\b"
 )
+CONNECTORS = {"con", "del", "las", "los", "para", "por", "sin"}
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,8 @@ def shared_amounts(video_id: str, recipe: Recipe) -> Iterator[Flag]:
 
 def advertised_words(answer: Notes) -> set[str]:
     ads = [b for b in answer.brands if b.standing is Standing.PUBLICIDAD]
-    return {word for b in ads for word in plain(f"{b.name} {b.product}").split() if len(word) > 3}
+    words = {word for b in ads for word in plain(f"{b.name} {b.product}").split() if len(word) > 2}
+    return words - CONNECTORS
 
 
 def reasons_to_read(note: Note, advertised: set[str]) -> Iterator[str]:
