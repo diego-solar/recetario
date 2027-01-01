@@ -1,4 +1,4 @@
-// Scores each dish against the selected ingredients. Pure functions, no DOM.
+// Matches ingredients: a selection with the dishes, and a recipe with its steps. Pure functions, no DOM.
 
 const MAIN_WEIGHT = 3;
 
@@ -73,4 +73,42 @@ export function difference(base, version, staples) {
     adds: [...inVersion].filter((name) => !inBase.has(name)),
     drops: [...inBase].filter((name) => !inVersion.has(name)),
   };
+}
+
+// Words of a name that say nothing alone: "pimienta molida" is not about "carne molida".
+const WEAK_WORDS = new Set(
+  "de del en con a y molida molido seca seco laminada laminado blanca blanco roja rojo negra negro verde morada morado amarilla amarillo picante dulce liso".split(" "),
+);
+const words = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/[a-z]+/g) ?? [];
+
+/** The word and its possible singulars: "limones" is also "limone" and "limon". */
+function forms(word) {
+  if (word.length < 4) return [word];
+  return [word, word.replace(/s$/, ""), word.replace(/es$/, ""), word.replace(/ces$/, "z")];
+}
+const same = (a, b) => forms(a).some((form) => forms(b).includes(form));
+
+/**
+ * The names of the ingredients that a step mentions, in the order of the recipe.
+ * A full name counts first and uses up its words, so "aceite de sésamo" is not also "aceite". What is left can
+ * match the first word of a name ("el caldo"), or any word of a main ingredient ("el pollo" for "muslo de pollo").
+ */
+export function mentioned(step, ingredients) {
+  const left = words(step);
+  const names = new Map();
+  for (const { name, main } of ingredients) names.set(name, names.get(name) || main);
+  const found = new Set();
+  const byLength = [...names].map(([name, main]) => ({ name, main, parts: words(name) })).sort((a, b) => b.parts.length - a.parts.length);
+  for (const { name, parts } of byLength) {
+    for (let at = 0; at + parts.length <= left.length; at++) {
+      if (!parts.every((part, n) => same(part, left[at + n]))) continue;
+      left.fill("", at, at + parts.length);
+      found.add(name);
+    }
+  }
+  for (const { name, main, parts } of byLength) {
+    const clues = main ? parts.filter((part) => !WEAK_WORDS.has(part)) : parts.slice(0, 1);
+    if (clues.some((clue) => left.some((word) => word && same(clue, word)))) found.add(name);
+  }
+  return [...names.keys()].filter((name) => found.has(name));
 }

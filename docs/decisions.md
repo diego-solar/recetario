@@ -88,6 +88,18 @@ Each pair of screens is one layout. The first shows 20 ingredients per screen, t
 
 A cook with wet hands should not have to tap to tell a shallot from an onion, so each slot shows the name under the drawing.
 
+### Cook mode finds the ingredients of a step by their names
+
+The extraction does not say which ingredients each step uses. Asking for it would mean sending every video again. [`matching.js`](../web/matching.js) compares the words of the step with the names in the recipe instead, so "el caldo" finds "caldo de pollo".
+
+This misses a step such as "mezcla todo", and it can pick the wrong one of two similar names. The screen therefore says "nombrados en este paso", and the full list is always one tap away.
+
+### Buying an ingredient means having it
+
+A tick in the shopping list adds the ingredient to the ones you have, so the suggestions and the recipes know about it at once. The list stores no "bought" mark of its own that could disagree with the selection. The cost is that emptying the selection turns what you bought back into something to buy, until you remove it from the list.
+
+Amounts are shown for each version of a dish and never added up. "3 dientes" and "sin cantidad" have no honest sum.
+
 ## Privacy and security
 
 ### Two sites from one build

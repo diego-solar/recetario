@@ -80,7 +80,7 @@ a { color: inherit; }
 .cook { flex: none; min-height: 3rem; padding: 0 1.2rem; border-radius: .8rem; background: var(--moss); color: #fff; font: 700 1.25rem Alegreya, serif; box-shadow: inset 0 0 0 2px #c8b05a; }
 .clear { text-decoration: underline; font-size: .9375rem; min-height: 2.75rem; padding: 0 .3rem; margin-left: auto; }
 nav { display: flex; border-top: 1px solid var(--parchment-deep); padding-bottom: env(safe-area-inset-bottom); }
-nav a { flex: 1; text-align: center; padding: .75rem; text-decoration: none; font-weight: 700; border-top: 3px solid transparent; }
+nav a { flex: 1; text-align: center; white-space: nowrap; padding: .75rem .3rem; text-decoration: none; font-weight: 700; border-top: 3px solid transparent; }
 nav a[aria-current] { border-color: var(--rust); color: var(--rust); }
 #bottom :focus-visible { outline-color: var(--rust); outline-offset: -3px; }
 
@@ -103,6 +103,7 @@ nav a[aria-current] { border-color: var(--rust); color: var(--rust); }
 .lack { color: var(--rust); font-weight: 700; }
 .swap { color: var(--moss); font-weight: 700; }
 .group { padding: 1rem 1rem .2rem; font-size: 1.3rem; }
+.group::first-letter { text-transform: uppercase; }
 .empty { text-align: center; padding: 3rem 1.5rem; display: grid; justify-items: center; gap: 1rem; }
 
 /* Recipe card */
@@ -128,6 +129,8 @@ nav a[aria-current] { border-color: var(--rust); color: var(--rust); }
 .ingredients li > div { min-width: 0; overflow-wrap: anywhere; }
 .ingredients b { display: block; }
 .ingredients small { font-size: .9375rem; color: var(--ink-soft); display: block; }
+.ingredients small.swap { color: var(--moss); }
+.ingredients small.lack { color: var(--rust); }
 .ingredients .added { box-shadow: inset 0 0 0 2px var(--moss); background: #dfe6b8; }
 .tag { color: var(--moss); font-weight: 700; }
 .steps { padding: 0; list-style: none; counter-reset: step; display: grid; gap: 1rem; font-size: 1.1875rem; line-height: 1.42; }
@@ -144,6 +147,40 @@ nav a[aria-current] { border-color: var(--rust); color: var(--rust); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
 .actions a { min-height: 2.75rem; display: inline-flex; align-items: center; font-weight: 700; }
 .warning { margin-top: 1rem; padding: .7rem .9rem; border-radius: .6rem; background: #f3dfb5; box-shadow: inset 0 0 0 1px var(--rust); }
+
+.action { display: grid; place-items: center; width: 100%; min-height: 3rem; margin-bottom: 1.1rem; padding: .5rem 1rem; border-radius: .8rem; background: var(--moss); color: #fff; font: 700 1.2rem Alegreya, serif; text-decoration: none; text-align: center; box-shadow: inset 0 0 0 2px #c8b05a; }
+
+.shop .action { margin: 1rem 0 0; }
+
+/* Shopping list. The bar keeps its height, so the rows stay still when its button appears. */
+.bar:has([data-remove-bought]) { min-height: 3.95rem; }
+#to-buy:not(:empty) { display: inline-block; min-width: 1.4rem; padding: 0 .35rem; border-radius: 1rem; background: var(--rust); color: #fff; font-size: .9rem; line-height: 1.4rem; }
+.shopping { list-style: none; padding: .3rem .75rem; display: grid; gap: .5rem; }
+.shopping li { display: flex; color: var(--ink); background: var(--parchment); border: 1.5px solid var(--edge); border-radius: .8rem; }
+.shopping .buy { flex: 1; min-width: 0; display: flex; align-items: center; gap: .7rem; min-height: 3.75rem; padding: .4rem .7rem; text-align: left; line-height: 1.2; }
+.shopping .buy::before { content: ""; flex: none; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: .4rem; border: 2px solid var(--edge); font-weight: 700; }
+.shopping .buy[aria-pressed="true"]::before { content: "✓"; background: var(--moss); border-color: var(--moss); color: #fff; }
+.shopping .buy[aria-pressed="true"] b { text-decoration: line-through; }
+.shopping .buy span { min-width: 0; overflow-wrap: anywhere; }
+.shopping .buy :is(b, small) { display: block; }
+.shopping small { font-size: .9375rem; color: var(--ink-soft); }
+.shopping .remove { flex: none; width: 3rem; font-size: 1.5rem; color: var(--ink-soft); }
+.shopping :focus-visible { outline-color: var(--rust); }
+
+/* Cook mode: one step, readable from a distance, and buttons for wet hands */
+body:has(.stepper) #bottom { display: none; }
+.cooking { padding: 0 1.1rem 2rem; }
+.cooking .back { padding: 0; }
+.cooking h1 { font-size: 1.3rem; color: var(--glow); margin: .6rem 0; }
+.cooking h2 { font-size: 1.1rem; margin: 1.8rem 0 .6rem; }
+.cooking .step { font-size: clamp(1.6rem, 7vw, 2.2rem); line-height: 1.32; }
+.cooking .ingredients { color: var(--ink); }
+.cooking .ingredients li { background: var(--parchment); }
+.cooking details { margin-top: 1.6rem; }
+.cooking summary { min-height: 3rem; align-content: center; font-weight: 700; cursor: pointer; }
+.stepper { position: fixed; inset: auto 0 0; z-index: 3; display: flex; gap: .6rem; padding: .7rem .9rem max(.7rem, env(safe-area-inset-bottom)); background: var(--night); border-top: 1px solid var(--slot-edge); }
+.stepper a { flex: 1; max-width: 20rem; display: grid; place-items: center; min-height: 4rem; border-radius: .8rem; font: 700 1.3rem Alegreya, serif; text-decoration: none; background: var(--slot); box-shadow: inset 0 0 0 1.5px var(--slot-edge); }
+.stepper .next { margin-left: auto; background: var(--moss); color: #fff; box-shadow: inset 0 0 0 2px #c8b05a; }
 
 /* Cooking: the held ingredients drop into the pot */
 #pot { position: fixed; inset: 0; z-index: 5; background: #171c14f0; display: grid; place-items: center; }

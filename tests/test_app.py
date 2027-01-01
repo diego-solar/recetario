@@ -159,6 +159,295 @@ def test_a_close_match_names_what_is_missing_and_what_is_substituted(page):
     assert fits(page)
 
 
+def test_a_suggested_recipe_says_what_you_have_what_is_missing_and_what_to_swap(page):
+    pick(page, "carnes", "pechuga de pollo")
+    pick(page, "granos", "arroz")
+    pick(page, "verduras", "ajo", "cebolla")
+    page.get_by_role("button", name="Cocinar").tap()
+    row = page.locator(".dishes li", has_text="Arroz del faro")
+    stated = row.locator(".meta").inner_text()
+    row.locator("a").tap()
+    page.get_by_role("link", name="Base").tap()
+
+    def ingredient(name):
+        return page.locator(".ingredients li", has=page.get_by_text(name, exact=True)).first
+
+    expect(ingredient("arroz")).to_contain_text("Tienes")
+    expect(ingredient("muslo de pollo")).to_contain_text("Cambio: pechuga de pollo")
+    expect(ingredient("caldo de pollo")).to_contain_text("Falta")
+    for assumed_or_optional in ("sal", "perejil"):
+        expect(ingredient(assumed_or_optional)).not_to_contain_text("Falta")
+    assert fits(page)
+
+    page.locator(".back").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Con lo que tienes")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    expect(page.locator(".facts")).to_contain_text(stated)
+
+
+def test_a_recipe_remembers_that_it_was_suggested_after_a_reload(page):
+    pick(page, "granos", "arroz")
+    page.get_by_role("button", name="Cocinar").tap()
+    page.locator(".dishes a").first.tap()
+    page.reload()
+    expect(page.get_by_role("link", name="Ingredientes")).to_have_attribute("aria-current", "page")
+    page.locator(".back").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Con lo que tienes")
+
+
+def test_a_recipe_marks_nothing_as_missing_without_a_selection(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    expect(page.locator(".ingredients li").first).to_be_visible()
+    expect(page.locator(".card")).not_to_contain_text("Falta")
+    expect(page.locator(".facts")).not_to_contain_text("Tienes")
+
+
+FAKE_SCREEN_LOCK = """
+window.locks = [];
+Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+  const lock = { released: false, release: async () => { lock.released = true; } };
+  locks.push(lock);
+  return lock;
+} } });
+"""
+HELD_LOCKS = "locks.filter((lock) => !lock.released).length"
+
+
+def place_in_history(page):
+    return page.evaluate("navigation.currentEntry.index")
+
+
+def test_a_recipe_is_cooked_one_step_at_a_time(page):
+    page.goto("/#/recetas")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    expect(page.locator(".steps li")).to_have_count(5)
+    all_steps = page.locator(".steps li").all_inner_texts()
+    recipe = place_in_history(page)
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+
+    named = page.locator(".cooking > .ingredients li")
+    for n, step in enumerate(all_steps, 1):
+        expect(page.get_by_role("heading", level=1)).to_have_text(f"Paso {n} de {len(all_steps)}")
+        expect(page.locator(".step")).to_have_text(step)
+        expect(page.get_by_role("link", name="Recetario")).to_be_hidden()
+        assert fits(page)
+        assert place_in_history(page) == recipe + 1
+        if n == 3:
+            assert [row.locator("b").inner_text() for row in named.all()] == ["arroz", "caldo de pollo"]
+            expect(named.last).to_contain_text("4 tazas")
+        page.get_by_role("link", name="Siguiente" if n < len(all_steps) else "Terminar").tap()
+
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    assert place_in_history(page) == recipe
+    page.evaluate("history.back()")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
+def test_every_ingredient_is_one_tap_away_while_cooking(page):
+    page.goto("/#/recetas/arroz-del-faro/0/1")
+    perejil = page.locator("details li", has_text="perejil")
+    expect(perejil).to_be_hidden()
+    page.get_by_text("Todos los ingredientes").tap()
+    expect(perejil).to_be_visible()
+
+
+def test_the_step_survives_a_reload_and_the_phone_goes_back_to_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
+    page.reload()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 3")
+    page.go_back()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+
+
+def test_leaving_after_a_reload_adds_nothing_to_the_history(page):
+    page.goto("/#/recetas")
+    page.locator(".dishes li", has_text="Arroz del faro").locator("a").tap()
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
+    page.reload()
+    page.locator(".cooking .back").tap()
+    expect(page.locator(".card")).to_be_visible()
+    page.evaluate("history.back()")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
+def test_a_second_tap_on_the_last_button_stays_on_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    for n in range(2, 6):
+        page.get_by_role("link", name="Siguiente").tap()
+        expect(page.get_by_role("heading", level=1)).to_contain_text(f"Paso {n}")
+    box = page.get_by_role("link", name="Terminar").bounding_box()
+    middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.touchscreen.tap(*middle)
+    expect(page.locator(".card")).to_be_visible()
+    page.touchscreen.tap(*middle)
+    page.wait_for_timeout(600)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    page.locator("nav").get_by_role("link", name="Recetario").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Recetario")
+
+
+def test_a_step_that_does_not_exist_shows_the_recipe(page):
+    page.goto("/#/recetas/arroz-del-faro/0/99")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Arroz del faro")
+    expect(page.get_by_role("link", name="Recetario", exact=True)).to_be_visible()
+
+
+def test_the_screen_stays_on_only_while_cooking(browser, site):
+    context = browser.new_context(**browser.phone, reduced_motion="reduce", base_url=site)
+    page = context.new_page()
+    page.add_init_script(FAKE_SCREEN_LOCK)
+    page.goto("/#/recetas/arroz-del-faro")
+    expect(page.locator(".card")).to_be_visible()
+    assert page.evaluate(HELD_LOCKS) == 0
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.wait_for_function(f"{HELD_LOCKS} === 1")
+    page.get_by_role("link", name="Siguiente").tap()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Paso 2")
+    assert page.evaluate(HELD_LOCKS) == 1
+
+    # A phone releases the lock when another app comes to the front.
+    page.evaluate("locks.at(-1).released = true; document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(f"{HELD_LOCKS} === 1")
+
+    page.locator(".back").tap()
+    expect(page.locator(".card")).to_be_visible()
+    page.wait_for_function(f"{HELD_LOCKS} === 0")
+    context.close()
+
+
+@pytest.mark.parametrize(
+    ("step", "ingredients", "expected"),
+    [
+        ("Dora el pollo", [("muslo de pollo", True), ("caldo de pollo", False)], ["muslo de pollo"]),
+        ("Vierte el caldo", [("muslo de pollo", True), ("caldo de pollo", False)], ["caldo de pollo"]),
+        ("Usa aceite de sésamo", [("aceite", False), ("aceite de sésamo", False)], ["aceite de sésamo"]),
+        ("Exprime los limones y pela las nueces", [("limón", False), ("nuez", False)], ["limón", "nuez"]),
+        ("Agrega la salsa", [("sal", False)], []),
+        ("Agrega pimienta molida", [("carne molida de vacuno", True), ("pimienta", False)], ["pimienta"]),
+    ],
+)
+def test_a_step_names_its_ingredients(page, step, ingredients, expected):
+    found = page.evaluate(
+        "async ([step, list]) => (await import('./matching.js')).mentioned(step, list)",
+        [step, [{"name": name, "main": main} for name, main in ingredients]],
+    )
+    assert found == expected
+
+
+def add_missing(page, dish):
+    page.goto(f"/#/recetas/{dish}")
+    page.get_by_role("button", name="a las compras").tap()
+    expect(page.get_by_role("link", name="Ver la lista de compras")).to_be_visible()
+
+
+def to_buy(page, name):
+    return page.locator(".shopping li", has=page.get_by_text(name, exact=True))
+
+
+def test_what_a_recipe_lacks_goes_to_the_shopping_list(page):
+    pick(page, "carnes", "pechuga de pollo")
+    pick(page, "granos", "arroz")
+    add_missing(page, "arroz-del-faro")
+    page.get_by_role("link", name="Ver la lista de compras").tap()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Compras")
+    expect(to_buy(page, "caldo de pollo")).to_contain_text("4 tazas · Arroz del faro")
+    names = page.locator(".shopping b").all_inner_texts()
+    assert sorted(names) == ["ajo", "caldo de pollo", "cebolla", "limón", "zanahoria"]
+    groups = page.locator(".group").all_inner_texts()
+    assert len(groups) == len(set(groups)) > 1
+    expect(page.get_by_role("link", name="Compras 5")).to_have_attribute("aria-current", "page")
+    assert fits(page)
+
+
+def test_what_is_bought_becomes_an_ingredient_you_have(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    left = int(page.locator("#to-buy").inner_text())
+    arroz = to_buy(page, "arroz").locator(".buy")
+    arroz.tap()
+    expect(arroz).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#to-buy")).to_have_text(str(left - 1))
+    page.reload()
+    expect(arroz).to_have_attribute("aria-pressed", "true")
+
+    page.goto("/#/recetas/arroz-del-faro")
+    row = page.locator(".ingredients li", has=page.get_by_text("arroz", exact=True))
+    expect(row).to_contain_text("Tienes")
+
+    page.goto("/#/compras")
+    arroz.tap()
+    expect(arroz).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#to-buy")).to_have_text(str(left))
+
+
+def test_the_list_keeps_the_amount_of_each_dish_once(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    page.get_by_role("button", name="Quitar ajo de la lista").tap()
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "guiso-de-la-cabana")
+    page.goto("/#/compras")
+    expect(to_buy(page, "ajo").locator("small")).to_have_count(2)
+    expect(to_buy(page, "ajo")).to_contain_text("3 dientes · Arroz del faro")
+
+
+def test_a_dish_adds_its_amount_of_an_ingredient_already_on_the_list(page):
+    pick(page, "verduras", "cebollín")
+    pick(page, "salsas", "salsa de soya", "mirin")
+    pick(page, "dulces", "azúcar")
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "brocheta-de-la-feria")
+    page.goto("/#/compras")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Arroz del faro")
+    expect(to_buy(page, "muslo de pollo")).to_contain_text("Brochetas de la feria")
+
+
+def test_two_versions_of_a_dish_keep_their_own_amounts(page):
+    add_missing(page, "arroz-del-faro")
+    add_missing(page, "arroz-del-faro/2")
+    page.goto("/#/compras")
+    expect(to_buy(page, "caldo de pollo").locator("small")).to_have_text(
+        ["4 tazas · Arroz del faro", "sin cantidad · Arroz del faro, variación 2"]
+    )
+
+
+def test_the_number_to_buy_follows_the_selection(page):
+    add_missing(page, "arroz-del-faro")
+    number = page.locator("#to-buy")
+    left = int(number.inner_text())
+    page.goto("/#/")
+    pick(page, "verduras", "ajo")
+    expect(number).to_have_text(str(left - 1))
+    page.get_by_role("button", name="Vaciar").tap()
+    expect(number).to_have_text(str(left))
+
+
+def test_the_list_can_be_emptied(page):
+    add_missing(page, "arroz-del-faro")
+    page.goto("/#/compras")
+    remove_bought = page.get_by_role("button", name="Quitar lo comprado")
+    expect(remove_bought).to_be_hidden()
+    page.get_by_role("button", name="Quitar limón de la lista").tap()
+    expect(to_buy(page, "limón")).to_have_count(0)
+    top = page.locator(".buy").first.bounding_box()
+    page.locator(".buy").first.tap()
+    expect(remove_bought).to_be_visible()
+    assert page.locator(".buy").first.bounding_box() == top
+    for item in page.locator('.buy[aria-pressed="false"]').all()[::-1]:
+        item.tap()
+    remove_bought.tap()
+    expect(page.locator(".empty")).to_contain_text("No hay nada que comprar")
+    expect(page.get_by_role("link", name="Compras", exact=True)).to_be_visible()
+
+
 def test_the_selection_survives_a_reload(page):
     pick(page, "verduras", "tomate")
     page.reload()

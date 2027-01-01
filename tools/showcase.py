@@ -69,6 +69,15 @@ def screenshots(page: Page) -> None:
     page.locator(".dishes a", has_text="Arroz del faro").tap()
     page.locator(".card").wait_for()
     shoot("recipe.png")
+    page.get_by_role("button", name="a las compras").tap()
+    page.get_by_role("link", name="Cocinar paso a paso").tap()
+    page.get_by_role("link", name="Siguiente").tap()
+    page.get_by_role("heading", name="Paso 2").wait_for()
+    shoot("cook.png")
+    page.locator(".back").tap()
+    page.get_by_role("link", name="Ver la lista de compras").tap()
+    page.locator(".shopping").first.wait_for()
+    shoot("shopping.png")
 
 
 def tour(page: Page) -> None:
