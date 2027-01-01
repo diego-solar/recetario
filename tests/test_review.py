@@ -1,8 +1,10 @@
+import io
+
 import pytest
 from factories import ingredient, recipe, record_of
 
 from recetario.collection import Video
-from recetario.review import ADDED_WARNING, HEALTH, MISMATCH, SHARED_AMOUNT, SPONSORED, report, review
+from recetario.review import ADDED_WARNING, HEALTH, MISMATCH, SHARED_AMOUNT, SPONSORED, main, report, review
 from recetario.schema import Brand, Note, Notes, NotesRecord
 
 
@@ -113,3 +115,33 @@ def test_the_report_puts_each_flag_next_to_its_source():
     assert "El caldo es más sano.\n    source: this broth is healthier" in text
     assert text.endswith("flags: 1, videos: 1")
     assert report([]) == "flags: 0, videos: 0"
+
+
+def printed(monkeypatch, *arguments):
+    """What the command prints to a pipe on Windows. Each of the two videos has one note to read."""
+    videos = [Video(i, "https://example.com", "cocinera", "", "", 30) for i in ("1", "2")]
+    answer = Notes(brands=[], notes=[note("El caldo es más sano.", "このスープは体にいい")])
+    stored = {v.id: NotesRecord(video_id=v.id, model="test", asked="", answer=answer) for v in videos}
+    pipe = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("recetario.review.load_collection", lambda: videos)
+    monkeypatch.setattr("recetario.review.load_records", dict)
+    monkeypatch.setattr("recetario.review.load_notes", lambda: stored)
+    monkeypatch.setattr("sys.argv", ["review", *arguments])
+    monkeypatch.setattr("sys.stdout", pipe)
+    main()
+    pipe.flush()
+    return pipe.buffer.getvalue().decode("utf-8")
+
+
+def test_the_command_lists_every_video_or_only_those_of_ids(monkeypatch):
+    everything = printed(monkeypatch)
+    assert "source: このスープは体にいい" in everything
+    assert "flags: 2, videos: 2" in everything
+    assert "flags: 1, videos: 1" in printed(monkeypatch, "--ids", "2")
+    assert "flags: 0, videos: 0" in printed(monkeypatch, "--ids")
+
+
+def test_an_id_that_is_not_in_the_collection_is_an_error(monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        printed(monkeypatch, "--ids", "1", "3")
+    assert "not in the collection: 3" in capsys.readouterr().err

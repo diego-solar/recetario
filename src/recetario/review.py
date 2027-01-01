@@ -123,7 +123,9 @@ def main() -> int:
 
     sys.stdout.reconfigure(encoding="utf-8")  # a Windows console cannot print Japanese in its own encoding
     videos = load_collection()
-    if args.ids:
+    if args.ids is not None:
+        if unknown := set(args.ids) - {v.id for v in videos}:
+            parser.error(f"not in the collection: {' '.join(sorted(unknown))}")
         videos = [v for v in videos if v.id in args.ids]
     print(report(review(videos, load_records(), load_notes())))
     return 0
