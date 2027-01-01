@@ -24,7 +24,6 @@ HEALTH = "the note talks about health or nutrition"
 SPONSORED = "the note names a product that the video advertises"
 REASONS = (SHARED_AMOUNT, MISMATCH, ADDED_WARNING, HEALTH, SPONSORED)
 
-# These run on the output of `plain`, so they have no accents and no punctuation.
 REPORTS_MISMATCH = re.compile(
     r"\bcontradic|\bno coinciden?\b|\b(la|el) (descripcion|video) y (la|el) (descripcion|video)\b"
     r"|\b(la|en la) descripcion\b|\b(la|en la) receta (dice|indica|pide|usa)\b|\blista de ingredientes\b"
@@ -52,7 +51,7 @@ class Flag:
 
 
 def plain(text: str) -> str:
-    """Lowercase words without the accents of Latin letters. Japanese marks stay, because they change the word."""
+    """Lowercase words without punctuation or Latin accents. Japanese marks stay, because they change the word."""
     text = re.sub(r"([a-z])[\u0300-\u036f]+", r"\1", unicodedata.normalize("NFKD", text.lower()))
     return re.sub(r"\W+", " ", unicodedata.normalize("NFC", text)).strip()
 
@@ -97,7 +96,7 @@ def review(videos: list[Video], records: dict[str, VideoRecord], notes: dict[str
         if stored := notes.get(video.id):
             advertised = advertised_words(stored.answer)
             for note in stored.answer.notes:
-                if not note.in_recipe:  # the site does not show the others
+                if not note.in_recipe:
                     flags += [
                         Flag(video.id, reason, note.text, note.quote)
                         for reason in reasons_to_read(note, advertised)
@@ -121,7 +120,7 @@ def main() -> int:
     parser.add_argument("--ids", nargs="*", help="only these videos, for example the ones of the last run")
     args = parser.parse_args()
 
-    sys.stdout.reconfigure(encoding="utf-8")  # a Windows console cannot print Japanese in its own encoding
+    sys.stdout.reconfigure(encoding="utf-8")  # the encoding of a pipe on Windows may not have Japanese
     videos = load_collection()
     if args.ids is not None:
         if unknown := set(args.ids) - {v.id for v in videos}:
