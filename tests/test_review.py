@@ -60,6 +60,7 @@ def test_ingredients_without_an_amount_are_not_shared():
     [
         "Contradicción: el video usa 1 litro de agua y el texto pide medio.",
         "La descripción pide cebolla, pero en el video se usa puerro.",
+        "El tiempo del horno no coincide con el texto en pantalla.",
         "La receta usa 200 g en total, no 200 g de cada harina.",
         "Lleva vinagre de arroz, no el de vino de la lista de ingredientes.",
     ],
@@ -68,8 +69,12 @@ def test_a_note_that_reports_a_mismatch_is_flagged(text):
     assert reasons(notes=[note(text)]) == [MISMATCH]
 
 
-def test_a_warning_that_the_quote_does_not_make_is_flagged():
-    invented = note("No hay que lavar el arroz.", "y el arroz lo lavaste, qué elegante", "error")
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [("No hay que lavar el arroz.", "tecnica"), ("Lavar el arroz antes de freírlo.", "error")],
+)
+def test_a_warning_that_the_quote_does_not_make_is_flagged(text, kind):
+    invented = note(text, "y el arroz lo lavaste, qué elegante", kind)
     assert reasons(notes=[invented]) == [ADDED_WARNING]
 
 
@@ -80,6 +85,7 @@ def test_a_warning_that_the_quote_does_not_make_is_flagged():
         "don't wash the rice",
         "Don’t wash it",
         "米を洗わないで",
+        "米を洗わずに炊く",
         "avoid washing it",
         "wet rice burns",
     ],
@@ -100,7 +106,10 @@ def test_a_note_about_an_advertised_product_is_flagged():
 
 @pytest.mark.parametrize(
     ("product", "text", "expected"),
-    [("mezcla para queque", "Sirve para decorar.", []), ("sal de mar", "La sal va al final.", [SPONSORED])],
+    [
+        ("mezcla de arroz para queque", "Sirve para decorar platos de fiesta.", []),
+        ("sal de mar", "La sal va al final.", [SPONSORED]),
+    ],
 )
 def test_only_the_words_that_name_the_product_count(product, text, expected):
     assert reasons(notes=[note(text)], brands=[brand("Faro Viejo", product, "publicidad")]) == expected
