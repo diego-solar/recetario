@@ -11,7 +11,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
@@ -200,12 +200,16 @@ class Gemini:
 
     @contextmanager
     def showing(self, path: Path, schema: type[BaseModel]) -> Iterator[Callable[[str], str]]:
-        """Uploads a video, gives the function that asks about it, and deletes it at the end."""
+        """Uploads a video, gives the function that asks about it, and deletes it at the end.
+
+        A failed deletion is ignored, because Google deletes every upload after 48 hours.
+        """
         file = self.upload(path)
         try:
             yield lambda prompt: self.ask(file, prompt, schema)
         finally:
-            self.client.files.delete(name=file.name)
+            with suppress(Exception):
+                self.client.files.delete(name=file.name)
 
     def extract(self, video: Video, folder: Path = VIDEOS) -> VideoRecord:
         path = folder / f"{video.id}.mp4"

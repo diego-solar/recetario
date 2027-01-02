@@ -81,7 +81,7 @@ In the browser, [`web/matching.js`](web/matching.js) scores each dish by the mai
 | Extraction | Gemini `gemini-3.5-flash-lite` | It reads image, audio, and on-screen text in one request, and the free tier covers the collection |
 | Validation | Pydantic 2 | One schema is both the JSON schema sent to the model and the check on its answer |
 | Download | yt-dlp | It reads a whole collection without a login |
-| Data | TOML and one JSON file | 180 recipes take 381 KB, so there is no database to run |
+| Data | TOML and one JSON file | 180 recipes take 381 KB without the notes, so there is no database to run |
 | App | Plain JavaScript, HTML, and CSS | Six screens need no framework and no build step |
 | Hosting | Cloudflare Workers and Access | Static files and a login for one user, both on the free plan |
 | Tests | pytest and Playwright | The app and the login check run in a real Chromium |

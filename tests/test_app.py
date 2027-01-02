@@ -109,6 +109,22 @@ def test_a_recipe_without_notes_or_brands_has_no_empty_sections(page):
     expect(page.get_by_role("heading", name="Marcas")).to_have_count(0)
 
 
+def test_each_version_of_a_dish_shows_its_own_notes_and_brands(page):
+    def label(route):
+        data = route.fetch().json()
+        for dish in data["dishes"]:
+            for n, version in enumerate(dish["versions"]):
+                version["notes"] = [{"kind": "dato", "text": f"Consejo {n}"}]
+                version["brands"] = [{"name": f"Marca {n}", "product": "arroz", "standing": "aparece"}]
+        route.fulfill(json=data)
+
+    page.route("**/data.json", label)
+    page.goto("/#/recetas/arroz-del-faro/1")
+    page.reload()
+    expect(page.locator(".tips li")).to_contain_text("Consejo 1")
+    expect(page.locator(".brands li")).to_contain_text("Marca 1")
+
+
 def test_the_text_of_a_note_is_never_read_as_html(page):
     hostile = "<img src=x onerror=alert(1)>"
 
