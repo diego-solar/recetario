@@ -67,7 +67,7 @@ flowchart TB
 
 1. `recetario.download` fetches the videos of one listing, one at a time and with pauses.
 2. `recetario.extract` sends each video, its caption, and its subtitles to Gemini and asks for zero, one, or several recipes. An invalid answer goes back to the model with the errors. After three attempts, the video is recorded as failed with the reason.
-3. `recetario.notes` asks Gemini once per video for what the recipe leaves out: reasons, techniques, mistakes, substitutions, storage, and brands. A paid mention of a brand is shown as "publicidad".
+3. `recetario.notes` asks Gemini once per video for what the recipe leaves out: reasons, techniques, mistakes, substitutions, storage, and brands. A paid mention of a brand is shown as "publicidad". `recetario.review` then lists the recipes and notes that a person should read before publishing.
 4. `recetario.ingredients` maps every spelling to one entry of [a hand-written catalog](data/ingredientes.toml). "Palta", "aguacate", and "avocado" are one ingredient with one food type.
 5. `recetario.dishes` groups the recipes of the same dish. The most complete one is the base, and the others are its variations.
 6. `recetario.build` writes a static site: the files in `web/` and one `data.json`.
@@ -131,7 +131,7 @@ python tools/serve.py dist/demo 8000
 
 `pytest` runs the tests. They cover the schema, the catalog, the grouping, the evaluator, the login check of the private site, and the app in a browser with the size of a phone.
 
-To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract`, `recetario.notes`, and `recetario.build private` with `python -m`. `recetario.notes` skips a video that it already has, unless its prompt, caption, subtitles, or recipes changed. Downloading may go against the terms of the platform, so read them first.
+To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract`, `recetario.notes`, and `recetario.build private` with `python -m`. `recetario.notes` skips a video that it already has, unless its prompt, caption, subtitles, or recipes changed. Before the build, run `recetario.review` and read what it lists. It uses no model and changes no file. Downloading may go against the terms of the platform, so read them first.
 
 [docs/publishing.md](docs/publishing.md) explains how to publish both sites and how to record the images of this page again.
 
