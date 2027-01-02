@@ -1,9 +1,9 @@
 """What the model must return for a video, and the single outcome that gets stored for it."""
 
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 
 class Strict(BaseModel):
@@ -119,3 +119,68 @@ class VideoRecord(Strict):
         elif self.extraction is None or self.failure or self.extraction.outcome != self.outcome:
             raise ValueError("the outcome does not match the extraction")
         return self
+
+
+class NoteKind(StrEnum):
+    TECNICA = "tecnica"
+    RAZON = "razon"
+    ERROR = "error"
+    SUSTITUCION = "sustitucion"
+    CONSERVACION = "conservacion"
+    DATO = "dato"
+
+
+class Standing(StrEnum):
+    APARECE = "aparece"
+    RECOMENDADA = "recomendada"
+    PUBLICIDAD = "publicidad"
+
+
+def is_a_recipe_of_the_video(number: int | None, info: ValidationInfo) -> int | None:
+    """Checked when the caller gives the number of recipes as context, as it does for an answer of the model."""
+    if number and info.context and number > info.context["recipes"]:
+        raise ValueError(f"the video has {info.context['recipes']} recipes and there is no recipe {number}")
+    return number
+
+
+RecipeNumber = Annotated[
+    int | None,
+    Field(ge=1, description="Número de la receta en <recetas>. null si vale para todas"),
+    AfterValidator(is_a_recipe_of_the_video),
+]
+
+
+class Note(Strict):
+    recipe: RecipeNumber
+    kind: NoteKind
+    text: str = Field(min_length=1, description="La idea en español de Chile, con palabras propias")
+    quote: str = Field(min_length=1, description="Palabras exactas de la fuente, en su idioma")
+    source: Literal["caption", "speech", "screen_text"]
+    in_recipe: bool = Field(description="true si la receta de <recetas> ya dice esta idea")
+
+
+class Brand(Strict):
+    recipe: RecipeNumber
+    name: str = Field(min_length=1, description="La marca, tal como se lee o se oye")
+    product: str = Field(
+        min_length=1, description="El ingrediente o la bebida de esa marca, en español de Chile"
+    )
+    standing: Standing
+    quote: str = Field(min_length=1, description="Palabras exactas donde se lee o se oye la marca")
+    source: Literal["caption", "speech", "screen_text", "product_label"]
+
+
+class Notes(Strict):
+    """The response of the model about a video whose recipes are already stored. Both lists can be empty."""
+
+    brands: list[Brand]
+    notes: list[Note]
+
+
+class NotesRecord(Strict):
+    """The stored notes of a video. `asked` identifies the prompt that they answer."""
+
+    video_id: str
+    model: str
+    asked: str
+    answer: Notes

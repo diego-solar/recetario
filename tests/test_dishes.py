@@ -19,7 +19,7 @@ def compiled(recipes, dishes=None):
             )
         )
         records[str(n)] = record_of(str(n), r)
-    return compile_data(collect_versions(videos, records, dishes or {}), demo=True)
+    return compile_data(collect_versions(videos, records, {}, dishes or {}), demo=True)
 
 
 def test_videos_of_the_same_dish_become_one_dish_that_links_each_video():

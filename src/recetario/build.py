@@ -11,8 +11,9 @@ from .collection import Video, load_collection
 from .dishes import Dish, Version, drawing, group
 from .extract import load_records
 from .ingredients import key, names_by_type, resolve
+from .notes import load_notes
 from .paths import PRIVATE, ROOT
-from .schema import Ingredient, VideoRecord
+from .schema import Brand, Ingredient, Note, Notes, NotesRecord, VideoRecord
 
 DATA = ROOT / "data"
 WEB = ROOT / "web"
@@ -82,6 +83,8 @@ def compile_version(version: Version) -> dict:
             }
             for i in distinct(recipe.ingredients)
         ],
+        "notes": [{"kind": n.kind, "text": celsius(n.text)} for n in version.notes if not n.in_recipe],
+        "brands": [{"name": b.name, "product": b.product, "standing": b.standing} for b in version.brands],
     }
 
 
@@ -95,17 +98,33 @@ def compile_dish(dish: Dish) -> dict:
     }
 
 
+def about[T: (Note, Brand)](found: list[T], number: int) -> tuple[T, ...]:
+    """What the video says about one of its recipes, counted from 1, or about all of them."""
+    return tuple(item for item in found if item.recipe in (None, number))
+
+
 def collect_versions(
-    videos: list[Video], records: dict[str, VideoRecord], dishes: dict[str, list[str]]
+    videos: list[Video],
+    records: dict[str, VideoRecord],
+    notes: dict[str, NotesRecord],
+    dishes: dict[str, list[str]],
 ) -> list[Version]:
     """`dishes` maps a dish to the recipes that a person assigned to it, as "video id/position"."""
     assigned = {recipe: dish for dish, recipes in dishes.items() for recipe in recipes}
     versions = []
     for video in videos:
         record = records.get(video.id)
+        answer = notes[video.id].answer if video.id in notes else Notes(brands=[], notes=[])
         for n, recipe in enumerate(record.extraction.recipes if record and record.extraction else []):
             dish = assigned.pop(f"{video.id}/{n}", recipe.dish)
-            versions.append(Version(video, recipe.model_copy(update={"dish": dish})))
+            versions.append(
+                Version(
+                    video,
+                    recipe.model_copy(update={"dish": dish}),
+                    notes=about(answer.notes, n + 1),
+                    brands=about(answer.brands, n + 1),
+                )
+            )
     if assigned:
         raise ValueError(f"these recipes do not exist: {sorted(assigned)}")
     return versions
@@ -146,12 +165,14 @@ def main() -> None:
     parser.add_argument("site", choices=["demo", "private"])
     args = parser.parse_args()
     if args.site == "demo":
-        from .demo import demo_records, demo_videos
+        from .demo import demo_notes, demo_records, demo_videos
 
-        data = compile_data(collect_versions(demo_videos(), demo_records(), {}), demo=True)
+        data = compile_data(collect_versions(demo_videos(), demo_records(), demo_notes(), {}), demo=True)
     else:
         dishes = tomllib.loads((PRIVATE / "platos.toml").read_text(encoding="utf-8"))
-        data = compile_data(collect_versions(load_collection(), load_records(), dishes), demo=False)
+        data = compile_data(
+            collect_versions(load_collection(), load_records(), load_notes(), dishes), demo=False
+        )
     out = ROOT / "dist" / args.site
     write_site(data, out)
     versions = sum(len(d["versions"]) for d in data["dishes"])

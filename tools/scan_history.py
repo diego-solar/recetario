@@ -1,7 +1,7 @@
 """Looks for private content in every version of every file that git has stored.
 
 Without the private folder (in CI) it checks paths, file types and key patterns.
-With it, it also searches for the real key and for the text of captions, subtitles and extracted recipes.
+With it, it also searches for the real key and for the text of captions, subtitles, extracted recipes and notes.
 """
 
 import json
@@ -11,6 +11,7 @@ import sys
 
 from recetario.collection import load_collection
 from recetario.extract import read_key
+from recetario.notes import load_notes
 from recetario.paths import COLLECTION, EXTRACTIONS, ROOT, VIDEOS
 
 FORBIDDEN_PATH = re.compile(
@@ -56,6 +57,9 @@ def private_texts() -> list[str]:
     for path in VIDEOS.glob("*.vtt"):
         lines = path.read_text(encoding="utf-8").splitlines()
         texts.append(" ".join(line for line in lines if line and "-->" not in line and line != "WEBVTT"))
+    for record in load_notes().values():
+        texts += [text for note in record.answer.notes for text in (note.text, note.quote)]
+        texts += [brand.quote for brand in record.answer.brands]
     for path in EXTRACTIONS.glob("*.json"):
         extraction = json.loads(path.read_text(encoding="utf-8")).get("extraction") or {"recipes": []}
         for recipe in extraction["recipes"]:

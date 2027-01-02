@@ -36,11 +36,29 @@ The second prompt includes the ingredient names of the catalog. Between the firs
 
 High resolution won although its recall on the check videos was 3 points lower. At medium resolution the model misread quantities on the screen, and a wrong quantity ruins a dish.
 
+### Notes in a second pass, with a stronger model
+
+The recipes left out useful things that the videos say, such as reasons, techniques, substitutions, and brands. Asking for them in the extraction would have meant extracting every recipe again, and the recipes were already reviewed. [`notes.py`](../src/recetario/notes.py) therefore asks a separate question and stores the answer in its own file. The recipes never change.
+
+`gemini-helium` was picked in a blind comparison on 7 videos. Claude graded the answers without knowing which model wrote them.
+
+| Model | Useful ideas found, of 51 |
+| --- | --- |
+| `gemini-helium` | 50 |
+| Claude Opus | 44 |
+| `gemini-4-hydrogen` | 43 |
+| Claude Sonnet | 39 |
+| `gemini-3.5-flash-lite` | 23 |
+
+The comparison has two limits. The sample is small. The Claude models received frames, the caption, and the subtitles, because they do not take video or audio.
+
+Each note keeps the exact words of its source, so that it can be checked. Those words are the creator's, so the build leaves them out of the site.
+
 ## Data
 
 ### Files, not a database
 
-The private collection compiles to one `data.json` of 381 KB with 180 recipes. The phone loads it once and matches in memory. A database would add a server and a query layer for data that changes only when the pipeline runs.
+The private collection compiles to one `data.json` of 381 KB with 180 recipes, without the notes. The phone loads it once and matches in memory. A database would add a server and a query layer for data that changes only when the pipeline runs.
 
 ### A hand-written ingredient catalog
 
@@ -96,4 +114,4 @@ The site first went up with the demo data. [`check_refusal.py`](../tools/check_r
 
 ### The history is scanned, not only the last commit
 
-A file removed in a later commit is still public in git. [`scan_history.py`](../tools/scan_history.py) reads every version of every file, and CI runs it on every push. On the author's machine it also searches for fragments of the real captions, subtitles, and recipes.
+A file removed in a later commit is still public in git. [`scan_history.py`](../tools/scan_history.py) reads every version of every file, and CI runs it on every push. On the author's machine it also searches for fragments of the real captions, subtitles, recipes, and notes.

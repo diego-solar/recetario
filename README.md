@@ -67,9 +67,10 @@ flowchart TB
 
 1. `recetario.download` fetches the videos of one listing, one at a time and with pauses.
 2. `recetario.extract` sends each video, its caption, and its subtitles to Gemini and asks for zero, one, or several recipes. An invalid answer goes back to the model with the errors. After three attempts, the video is recorded as failed with the reason.
-3. `recetario.ingredients` maps every spelling to one entry of [a hand-written catalog](data/ingredientes.toml). "Palta", "aguacate", and "avocado" are one ingredient with one food type.
-4. `recetario.dishes` groups the recipes of the same dish. The most complete one is the base, and the others are its variations.
-5. `recetario.build` writes a static site: the files in `web/` and one `data.json`.
+3. `recetario.notes` asks Gemini once per video for what the recipe leaves out: reasons, techniques, mistakes, substitutions, storage, and brands. A paid mention of a brand is shown as "publicidad".
+4. `recetario.ingredients` maps every spelling to one entry of [a hand-written catalog](data/ingredientes.toml). "Palta", "aguacate", and "avocado" are one ingredient with one food type.
+5. `recetario.dishes` groups the recipes of the same dish. The most complete one is the base, and the others are its variations.
+6. `recetario.build` writes a static site: the files in `web/` and one `data.json`.
 
 In the browser, [`web/matching.js`](web/matching.js) scores each dish by the main ingredients you have. It gives partial credit for [known substitutes](data/sustitutos.toml) and never counts water, salt, or oil as missing.
 
@@ -80,7 +81,7 @@ In the browser, [`web/matching.js`](web/matching.js) scores each dish by the mai
 | Extraction | Gemini `gemini-3.5-flash-lite` | It reads image, audio, and on-screen text in one request, and the free tier covers the collection |
 | Validation | Pydantic 2 | One schema is both the JSON schema sent to the model and the check on its answer |
 | Download | yt-dlp | It reads a whole collection without a login |
-| Data | TOML and one JSON file | 180 recipes take 381 KB, so there is no database to run |
+| Data | TOML and one JSON file | 180 recipes take 381 KB without the notes, so there is no database to run |
 | App | Plain JavaScript, HTML, and CSS | Six screens need no framework and no build step |
 | Hosting | Cloudflare Workers and Access | Static files and a login for one user, both on the free plan |
 | Tests | pytest and Playwright | The app and the login check run in a real Chromium |
@@ -130,7 +131,7 @@ python tools/serve.py dist/demo 8000
 
 `pytest` runs the tests. They cover the schema, the catalog, the grouping, the evaluator, the login check of the private site, and the app in a browser with the size of a phone.
 
-To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract`, and `recetario.build private`. Downloading may go against the terms of the platform, so read them first.
+To process your own collection, install `.[pipeline]`, put the listing in `private/collection.json` and a Gemini key in `.env`, then run `recetario.download`, `recetario.extract`, `recetario.notes`, and `recetario.build private` with `python -m`. `recetario.notes` skips a video that it already has, unless its prompt, caption, subtitles, or recipes changed. Downloading may go against the terms of the platform, so read them first.
 
 [docs/publishing.md](docs/publishing.md) explains how to publish both sites and how to record the images of this page again.
 

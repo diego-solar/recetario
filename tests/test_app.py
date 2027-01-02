@@ -7,13 +7,15 @@ from playwright.sync_api import expect, sync_playwright
 from serve import serving
 
 from recetario.build import collect_versions, compile_data, write_site
-from recetario.demo import demo_records, demo_videos
+from recetario.demo import demo_notes, demo_records, demo_videos
 
 
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("site") / "demo"
-    write_site(compile_data(collect_versions(demo_videos(), demo_records(), {}), demo=True), folder)
+    write_site(
+        compile_data(collect_versions(demo_videos(), demo_records(), demo_notes(), {}), demo=True), folder
+    )
     with serving(folder) as url:
         yield url
 
@@ -74,6 +76,71 @@ def test_an_unknown_quantity_is_shown_as_unknown(page):
     page.goto("/#/recetas/arroz-del-faro")
     expect(page.locator(".ingredients li", has_text="perejil")).to_contain_text("sin cantidad")
     expect(page.locator(".ingredients li", has_text="arroz")).to_contain_text("2 tazas")
+
+
+def test_the_notes_of_the_video_are_shown_with_their_kind(page):
+    page.goto("/#/recetas/arroz-del-faro")
+    expect(page.get_by_role("heading", name="Consejos del video")).to_be_visible()
+    tips = page.locator(".tips li")
+    expect(tips).to_have_count(6)
+    for tip, kind in zip(
+        tips.all(), ["Por qué", "Técnica", "Ojo", "Cambio", "Conservación", "Dato"], strict=True
+    ):
+        expect(tip).to_contain_text(kind)
+    expect(tips.first).to_contain_text("El limón va al final")
+    assert fits(page)
+
+
+def test_a_paid_brand_is_shown_as_publicity(page):
+    page.goto("/#/recetas/hamburguesa-del-kiosco-azul")
+    expect(page.get_by_role("heading", name="Marcas")).to_be_visible()
+    brands = page.locator(".brands li")
+    expect(brands).to_have_text(
+        [re.compile("Tía Nadie.*publicidad"), re.compile("Vaca Lunar.*aparece en el video")]
+    )
+    expect(brands.first).not_to_contain_text("recomendada")
+    assert fits(page)
+
+
+def test_a_recipe_without_notes_or_brands_has_no_empty_sections(page):
+    page.goto("/#/recetas/guiso-de-la-cabana")
+    expect(page.locator(".steps")).to_be_visible()
+    expect(page.get_by_role("heading", name="Consejos del video")).to_have_count(0)
+    expect(page.get_by_role("heading", name="Marcas")).to_have_count(0)
+
+
+def test_each_version_of_a_dish_shows_its_own_notes_and_brands(page):
+    def label(route):
+        data = route.fetch().json()
+        for dish in data["dishes"]:
+            for n, version in enumerate(dish["versions"]):
+                version["notes"] = [{"kind": "dato", "text": f"Consejo {n}"}]
+                version["brands"] = [{"name": f"Marca {n}", "product": "arroz", "standing": "aparece"}]
+        route.fulfill(json=data)
+
+    page.route("**/data.json", label)
+    page.goto("/#/recetas/arroz-del-faro/1")
+    page.reload()
+    expect(page.locator(".tips li")).to_contain_text("Consejo 1")
+    expect(page.locator(".brands li")).to_contain_text("Marca 1")
+
+
+def test_the_text_of_a_note_is_never_read_as_html(page):
+    hostile = "<img src=x onerror=alert(1)>"
+
+    def poison(route):
+        data = route.fetch().json()
+        for dish in data["dishes"]:
+            dish["versions"][0]["notes"] = [{"kind": "dato", "text": hostile}]
+            dish["versions"][0]["brands"] = [{"name": hostile, "product": hostile, "standing": "aparece"}]
+        route.fulfill(json=data)
+
+    page.route("**/data.json", poison)
+    page.goto("/#/recetas/arroz-del-faro")
+    page.reload()
+    expect(page.locator(".tips li")).to_contain_text(hostile)
+    expect(page.locator(".brands li")).to_contain_text(hostile)
+    expect(page.locator(".card img")).to_have_count(0)
 
 
 def test_ingredients_are_grouped_by_food_type(page):
